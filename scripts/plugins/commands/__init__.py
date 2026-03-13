@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 
 """
-mrX script management tool
+Built-in commands package.
+
+Contains first-party command implementations discovered by the plugin dock.
 
 @copyright (c) 2024-2026, MacRsh
 
 @license SPDX-License-Identifier: Apache-2.0
 """
-
-from .platform import Platform
