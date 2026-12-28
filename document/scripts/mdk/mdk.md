@@ -10,7 +10,7 @@ Git 等版本控制下。
 ### 接入 mrX 工程的约定
 
 - 只对编译单元目录（如 `kernel/`、`libc/`、安装后的 `platform/`、`drivers/`、
-  `fs/`，以及按需加入的 `test/`）执行 `add` 或 `sync`， **不要把
+  `fs/`、`components/`，以及按需加入的 `test/`）执行 `add` 或 `sync`， **不要把
   `include/` 加入工程文件组**，也不要加入 `scripts/`。
 - 头文件搜索路径在 MDK 的 **Options for Target → C/C++ → Include Paths** 中手动配置为
   `mrX/include`（不是 `mrX/include/mrX`，因为源码使用 `#include <mrX/...>`）。
@@ -25,8 +25,12 @@ Git 等版本控制下。
 # 添加单个文件到指定分组
 python ./scripts mdk add -p app.uvprojx -s src/main.c -g Sources
 
-# 递归添加目录并自动按首层子目录分组（省略 -g）
-python ./scripts mdk add -p app.uvprojx -s mrX/kernel
+# 指定分组，包含 kernel/ 根目录中的源文件
+python ./scripts mdk add -p app.uvprojx -s kernel -g Kernel
+
+# 在 mrX 根目录执行：包变更后同步已安装的源码
+python ./scripts mdk sync -p app.uvprojx -s platform -g Platform -x '*.toml'
+python ./scripts mdk sync -p app.uvprojx -s components -g Components -x '*.toml'
 
 # 从工程中移除文件或目录条目（不删除磁盘文件）
 python ./scripts mdk del -p app.uvprojx -s src/old.c
@@ -56,7 +60,7 @@ python ./scripts mdk rename -p app.uvprojx -n demo
 
 - **自动分组**：目录模式下省略 `-g` 时，脚本按源目录的 **首层可见子目录**建组（如
   `src/drivers` 进入 `drivers`）；源目录顶层的直接文件不会进入自动分组，需要收录顶层文件时请显式指定
-  `-g`。隐藏文件及包含隐藏路径段的目录会被跳过。
+  `-g`。例如 STM32 包的 `platform/platform.c` 需要显式分组。隐藏文件及包含隐藏路径段的目录会被跳过。
 - **文件类型**：根据扩展名自动映射 MDK `FileType`：`.c`（C）、`.cpp`/`.cc`/`.cxx`
   （C++）、`.s`/`.sx`/`.asm`（汇编）、`.o`/`.obj`（目标文件）、`.a`/`.lib`
   （库文件），其余扩展名使用通用类型。

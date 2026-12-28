@@ -17,7 +17,7 @@
 从配置到启动必须严格遵循以下顺序，后一步依赖前一步的产物或配置结果：
 
 ```text
-1. 安装平台 (package install，可选)
+1. 安装平台与组件 (package install 或 package sync，按需)
        │
        ▼
 2. 配置功能 (kconfig) ──────────▶ mrX/mr_config.h          [必须在 CMake configure 之前]
@@ -36,10 +36,9 @@
 
 各生成步骤的严格先后约束如下：
 
-1. **先装平台，再做 Kconfig**：若使用独立平台包，`package install` 会将平台
-   `Kconfig` 复制到 `include/mrX/platform/`；先安装才能在 Kconfig
-   中看到并启用平台配置项。若外部工程自行提供平台端口，则跳过此步并在 CMake 中设置
-   `MRX_PLATFORM_DIR=""`。
+1. **先安装依赖，再做 Kconfig**：顶层 `Kconfig` 会加载 `include/mrX/platform/Kconfig`
+   和 `include/mrX/components/*/Kconfig` 中存在的配置。自备端口时可以跳过平台包，
+   仍可单独安装组件。
 2. **Kconfig 必须在 CMake configure（`add_subdirectory`）之前完成**：根
    `CMakeLists.txt` 在配置期即校验 `MRX_INCLUDE_DIRS` 或 `<mrX>/include/` 下是否存在
    `mrX/mr_config.h`，缺失会直接报 `FATAL_ERROR`。
@@ -75,7 +74,7 @@
 
 ---
 
-## 1. 安装平台适配
+## 1. 安装平台与组件
 
 mrX 的 tick、中断开关、控制台输出和硬件驱动后端由平台层提供。
 
@@ -89,6 +88,33 @@ python ./scripts package install https://github.com/mrXena/platform-st.git --ref
 - **由应用工程自备平台端口**：无需执行 `package install`；使用 CMake 时将
   `MRX_PLATFORM_DIR` 设为空字符串 `""`，并通过应用源码或 `MRX_PORT_TARGET` 提供
   `<mrX/port/mr_port_*.h>` 与可选 `<mrX/platform/mr_platform.h>` 实现。
+
+### 添加可选组件
+
+使用以下示例时，只安装工程需要的包：
+
+```bash
+python scripts package install https://github.com/mrXena/component-drivers.git --path gpio/pca9555 --ref v1.0.0
+python scripts package install https://github.com/mrXena/component-crypto.git --ref v1.0.0
+python scripts package list
+```
+
+| 包 | 安装后的位置 | 如何启用 |
+|---|---|---|
+| `pca9555` | `components/pca9555/` 下的源码与 binding | 启用 GPIO、I2C，在板级 `.hts` 中声明芯片及总线，再运行 HTC |
+| `crypto` | `components/crypto/` 和 `include/mrX/components/crypto/` | 在 Kconfig 的 `Crypto: Cryptographic algorithms` 菜单中选择算法 |
+
+### 从旧版工程迁移
+
+1. 保留原工程和本地改动，在干净的新版 mrX 目录中安装依赖。把原来从 `arch/` 选用的适配换成
+   [平台包](README.md#平台包)，在[驱动包列表](drivers/README.md)中按芯片选择外扩驱动。
+   自定义端口和驱动需单独迁移。
+2. 从工程文件中移除旧平台和外扩芯片的源码引用，保留 `drivers/` 下的公共驱动。
+   检查自定义 `-B` 路径，避免 HTC 同时读取旧 binding 和已安装的副本。
+3. 用原工程配置重新运行 Kconfig，核对平台、外设与组件选项。启用驱动时重新运行 HTC，
+   然后重新配置 CMake 或同步 IDE 文件列表。
+4. 把选定的包、版本与子目录写入应用的 [`packages.toml`](scripts/package/package.md#工程清单-packagestoml)，
+   与应用配置一同提交。在新环境中先执行 `package sync`，再生成头文件。
 
 ---
 
@@ -129,13 +155,36 @@ python <mrX>/scripts kconfig --no-ui \
 python <mrX>/scripts htc -i <board>.hts -o <gen_inc>/mrX/mr_hardgen.h
 ```
 
+下面的 `board.hts` 用于验证前面安装的 STM32 和 PCA9555 包。实际板卡需提供
+`board_i2c1_clken` 时钟回调，按硬件配置引脚和地址。
+
+```dts
+/dts-v1/;
+/ {
+    i2c1: i2c {
+        compatible = "st,stm32-i2c";
+        st,i2cx = <I2C1>;
+        st,clken = <board_i2c1_clken>;
+    };
+    gpio_expander {
+        compatible = "gpio,pca9555";
+        i2c = <&i2c1>;
+        addr = <0x20>;
+    };
+};
+```
+
+在 mrX 根目录执行 `python scripts htc -i board.hts --require-binding --strict-bindings`。
+`--require-binding` 能发现漏装驱动包造成的绑定缺失，`--strict-bindings` 检查未声明的属性。
+
 常用选项：
 
 - `-I <目录>`：追加 `#include` 搜索路径（可多次指定）。
 - `--no-cpp`：环境没有外部 C 预处理器或需跨环境一致性时使用内置预处理器。
 - `--strict`：对超出标准 DTS 的 HTC 扩展语法输出告警。
 
-每次修改 `.hts` 或硬件属性后都要重新运行一次 HTC。语法与 `MR_HT_*`
+HTC 默认扫描 `drivers/`、`components/` 和 `platform/`。修改 `.hts` 或更换提供 binding 的包后，
+重新运行 HTC。语法与 `MR_HT_*`
 宏详见 [HTC 脚本说明](scripts/htc/htc.md) 和 [驱动框架](drivers/driver.md)。
 
 ---
@@ -242,8 +291,8 @@ set_target_properties(my_app PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR
 **四个常见坑**：
 
 1. **必须递归收集**：`drivers/gpio/`、`fs/` 等子目录里才是主体代码，只加顶层目录会漏文件。
-2. **避免重复编译**：平台源码只收集安装后的
-   `platform/`，再次加入原始平台源码会导致符号重定义。
+2. **避免重复编译**：对于已安装的包，只收集 `platform/` 和 `components/` 下的源码，
+   不要再加入包仓库中的同一份源码。
 3. **不要收集 `test/`**：除非要运行单元测试（见 [Test 文档](test/test.md)）。
 4. **不要先打成静态库（`.a`/`.lib`）再链接**
    ：initcall、驱动实例和测试用例依赖链接段注册；先归档会导致“只被段引用、未被显式调用”的目标文件被链接器丢弃。请以目标文件（
@@ -252,7 +301,7 @@ set_target_properties(my_app PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR
 Keil MDK 工程可使用 `python ./scripts mdk`
 自动同步文件列表，详见 [MDK 脚本说明](scripts/mdk/mdk.md)。
 
-应用如需外部组件，在应用的构建中加入对应源码与头文件路径。如果组件提供
+对于由应用自行管理、未安装到 mrX 的组件，在应用的构建中加入对应源码与头文件路径。如果组件提供
 Kconfig，可由应用的顶层 Kconfig 分别引入 mrX 和该组件，再通过
 `kconfig -k <app>/Kconfig` 生成共用配置。
 
@@ -314,7 +363,7 @@ mr_user_init();
 | 编译报错找不到 `mrX/mr_hardgen.h`                                 | 开启 `MR_USE_DRIVER` 时需先运行 `htc`                                                                                                                                           |
 | 编译找不到 `mrX/port/mr_port_*.h` 或平台实现                      | 是否已执行 `package install`，且工程收集了 `platform/`（或外部工程自备端口实现）                                                                                                |
 | Initcall / 驱动未执行或报错                                       | 是否调用了 `mr_user_init()`；是否误把 mrX 打成了静态库；GNU ld 脚本是否运行了 `sections`                                                                                        |
-| 链接时报重复符号                                                  | 检查是否误将 原始平台源码和 `platform/` 同时加入了编译                                                                                                                              |
+| 链接时报重复符号                                                  | 检查是否同时编译了原仓库源码和 `platform/`、`components/` 中的安装副本 |
 | 没有 `printf` 或日志输出                                          | 检查 `MR_USE_PRINTF` / `MR_USE_LOG`、日志级别过滤以及 `mr_port_output` 是否接通                                                                                                 |
 
 ---
@@ -325,7 +374,9 @@ mr_user_init();
 python ./scripts list                                   # 查看所有可用子命令
 python ./scripts help <command>                         # 查看某条命令的详细参数
 python ./scripts                                        # 不带参数进入交互式 Shell
-python ./scripts package install <source>         # 安装平台适配
+python ./scripts package install <source>               # 安装单个平台包或组件包
+python ./scripts package sync                           # 按 packages.toml 同步依赖
+python ./scripts package status --check                 # 检查已安装文件
 python ./scripts kconfig                                # 启动配置 UI
 python ./scripts kconfig --no-ui                        # 根据 .config 直接生成 mr_config.h
 python ./scripts htc -i board.hts                       # 编译硬件描述文件

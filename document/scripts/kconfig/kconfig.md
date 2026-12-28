@@ -4,8 +4,10 @@
 
 `kconfig`（`scripts/plugins/kconfig/kconfig.py`）基于 `kconfiglib` 读取 `Kconfig`
 树与 `.config` 文件，可选地启动 `menuconfig` 交互界面，并将规范化后的配置导出为 C
-头文件（默认 `include/mrX/mr_config.h`）。通常在安装好平台文件后、编译固件前执行；每当修改
-`Kconfig` 或 `.config` 后都需要重新运行以更新头文件。
+头文件（默认 `include/mrX/mr_config.h`）。先安装平台与所需组件，再运行配置脚本。
+顶层 [Kconfig](../../../Kconfig) 自动加载 `include/mrX/*/Kconfig` 和
+`include/mrX/components/*/Kconfig`。有些驱动包直接复用外设与总线选项，没有独立菜单。
+增删带配置的包、修改 `Kconfig` 或 `.config` 后，重新生成头文件。
 
 ## 常用命令
 

@@ -31,12 +31,14 @@ python -m pip install -r ./scripts/requirements.txt
 
 ## 常见使用顺序
 
-1. **安装平台**：`python ./scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1`
+1. **安装平台与组件**：有[工程清单](package/package.md#工程清单-packagestoml)时执行
+   `python ./scripts package sync`，也可单独安装，例如 `python ./scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1`。
 2. **生成配置**：`python ./scripts kconfig`
-3. **编译硬件描述**（可选）：`python ./scripts htc -i board.hts`
+3. **编译硬件描述**（启用 `MR_USE_DRIVER` 时必需）：`python ./scripts htc -i board.hts`
 4. **处理链接脚本**（GNU ld）：`python ./scripts sections -i link.lds`
 
-生成的头文件和已安装的平台副本都是工具产物，修改输入文件后重新运行命令即可，不要直接手改生成文件。
+修改配置或硬件树后重新生成头文件。修改包源码时在源仓库中操作，再用 `package update <包名>`
+更新安装副本。可用 `package status --check` 检查副本中的本地改动。
 
 ## 常用命令行技巧
 

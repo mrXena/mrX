@@ -107,8 +107,8 @@ int main(void) {
 若只需为已有平台补充单个外设驱动，请直接查看对应驱动目录的 `porting.md`
 。移植全新芯片或宿主环境的步骤如下：
 
-1. 创建平台包目录，编写 `package.toml`、平台 `Kconfig` 与
-   `include/platform/mr_platform.h`：
+1. 创建平台包目录，编写 `include/platform/Kconfig` 和 `include/platform/mr_platform.h`。
+   在包根目录的 `package.toml` 中声明平台互斥组和文件映射：
 
 ```toml
 [package]
@@ -131,8 +131,8 @@ exclusive = "platform"
 
 ### 验收要点
 
-- 使用 `package install ... --dry-run` 与 `package status <包名>` 验证安装路径，确保工程仅编译
-  安装后的 `platform/`。
+- 先用 `package install ... --dry-run` 预览安装路径，再实际安装并执行
+  `package status <包名> --check`。确保工程只编译安装后的平台副本。
 - 验证 tick 速率与 `MR_CFG_TICK_PER_SECOND` 一致，且发生延迟时能正确补发。
 - 验证 `mr_port_irq_disable`/`enable` 嵌套调用不会提前打开中断。
 - 验证 `mr_port_output` 返回实际写入字节数，`mr_port_assert` 能输出诊断信息（非空实现）。

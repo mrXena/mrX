@@ -37,10 +37,13 @@
 ```bash
 python scripts package install https://github.com/mrXena/component-drivers.git --path gpio/pca9555 --ref v1.0.0
 python scripts package status pca9555 --check
-python scripts package uninstall pca9555
 ```
 
-安装后源码和 HardTree binding 位于 `components/<包名>/`，由对应的 `MR_USE_DRIVER_*` 与总线驱动开关控制编译。
+安装后源码和 HardTree binding 位于 `components/<包名>/`。以 PCA9555 为例，在 Kconfig
+中启用 `MR_USE_DRIVER_GPIO` 和 `MR_USE_DRIVER_I2C`，在板级 `.hts` 中为 `gpio,pca9555`
+节点指定 `i2c` 引用和 `addr` 地址，再运行 [HTC](../scripts/htc/htc.md)。
+HTC 默认扫描 `components/`，无需额外指定 `-B`。
+
 各包名称、仓库路径与依赖的总线见组件仓库 README：
 
 | 外设  | 包名       | 仓库路径        | 芯片 / 功能                         |

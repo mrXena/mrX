@@ -1,13 +1,30 @@
 # package 源码包管理
 
+`package` 将平台或组件的源码复制到工程中。以下示例从 mrX 根目录执行，需要 Python 3.11+
+和[主机脚本依赖](../README.md)。从 Git 仓库安装还需要 Git。
+
+| 文件 | 谁维护 | 用途 |
+|---|---|---|
+| `package.toml` | 包作者 | 描述一个包的名称、版本、依赖和文件映射 |
+| `packages.toml` | 应用开发者 | 记录工程选用的包及来源，供 `package sync` 读取 |
+| `.package/<包名>.json` | 包管理器 | 记录当前安装的文件、校验值和来源，供检查、更新和卸载使用 |
+
+## 试用一个平台包
+
+以下示例适用于尚未安装平台的工作区。`--dry-run` 只预览本次操作。
+
 ```bash
-python scripts package install ./my-package --dry-run
-python scripts package install ./my-package
+python scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1 --dry-run
 python scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1
 python scripts package list
 python scripts package info win
 python scripts package status win
 python scripts package status --check
+```
+
+要预览切换到 `main` 的变化，或在不再需要该平台时卸载：
+
+```bash
 python scripts package update win --ref main --dry-run
 python scripts package uninstall win
 ```
@@ -15,6 +32,9 @@ python scripts package uninstall win
 本地安装可传目录或 `package.toml`。Git 安装使用临时检出，`--ref` 支持标签、分支和完整
 commit ID，默认使用远端 HEAD。`--path` 指定仓库内的包目录。使用 `-o <目录>` 可将操作目标
 从 mrX 根目录切换到指定目录。安装、更新、同步和卸载均支持 `--dry-run`；预览 Git 包仍需拉取源码。
+
+`-o` 只改变本次包操作的目标。若安装到其他目录，后续 `list`、`status`、`update` 和
+`uninstall` 也要指向同一目录。mrX 默认的 Kconfig、HTC 和 CMake 仍从框架源码树读取文件。
 
 `info` 接受包名、本地路径或 Git URL，可在安装前查看元数据、来源、依赖和文件数量。
 `list` 列出版本、互斥组、文件数量和状态。`status` 省略包名时检查全部已安装包，
@@ -45,7 +65,7 @@ python scripts kconfig
 python scripts package install https://github.com/mrXena/component-drivers.git --path gpio/pca9555 --ref v1.0.0
 ```
 
-crypto 组件的清单如下：
+以 `crypto` 的目录布局为例，包作者可这样编写清单：
 
 ```toml
 [package]
@@ -76,22 +96,33 @@ repository = "https://github.com/mrXena/component-crypto"
 
 ## 工程清单 packages.toml
 
+下面的清单对应[接入指南](../../usage.md)中的 STM32 和两个可选组件。
+按需保留条目，将清单保存为 mrX 根目录的 `packages.toml`：
+
 ```toml
 [packages]
-win = { git = "https://github.com/mrXena/platform-windows.git", ref = "v1.0.1" }
-# pca9555 = { git = "https://github.com/mrXena/component-drivers.git", path = "gpio/pca9555", ref = "v1.0.0" }
+"st,stm32" = { git = "https://github.com/mrXena/platform-st.git", path = "stm32", ref = "v1.0.0" }
+pca9555 = { git = "https://github.com/mrXena/component-drivers.git", path = "gpio/pca9555", ref = "v1.0.0" }
+crypto = { git = "https://github.com/mrXena/component-crypto.git", ref = "v1.0.0" }
 # demo = { local = "../demo" }
 ```
 
 ```bash
 python scripts package sync --dry-run
 python scripts package sync
-python scripts package sync ./app/packages.toml -o ./mrX --cache
+python scripts package status --check
 ```
+
+若应用目录下有 `packages.toml` 和 `mrX/` 子目录，在**应用目录**执行
+`python mrX/scripts package sync packages.toml --cache`，包会安装到 `mrX/`。
+同步后按[接入顺序](../../usage.md)生成配置和硬件树头文件。
 
 默认读取输出根目录下的 `packages.toml`，也可指定清单路径。`local` 相对清单目录解析。
 键名必须与包名一致，含点号或逗号的包名要加引号。同步安装缺失的包，更新清单列出的同来源包，
 保留未列出的包。切换来源需先显式卸载。需要精确复现时直接把 `ref` 写成完整提交 ID。
+单独执行 `install` 或 `update` 不会改写工程清单。框架的
+[`ci/dependencies.toml`](../../../ci/dependencies.toml) 记录 CI 验证的仓库提交与包路径，
+可用来选择版本；`package sync` 读取的是上面的 `[packages]` 格式。
 
 ## 文件管理
 

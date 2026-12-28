@@ -60,11 +60,17 @@ ci/
 | [Integration](../.github/workflows/integration.yml) | PR、推送、手动 | F407、CH32V003、ZedBoard CPU0 和 3 个 Windows 宿主任务（Windows 平台、驱动组件、加密组件）；PR 选 Win64，其他运行增加 Win32 |
 | [Nightly](../.github/workflows/nightly.yml) | 每日 00:00 UTC、手动 | 调用 Integration，显式检出框架 `develop`，逐仓解析 `main` 的实际 SHA，宿主任务运行 Win64 和 ASan + UBSan |
 
-PR 和推送覆盖 `master`、`main`、`develop`。Python 语句覆盖率门槛为 60%，Win64
+PR 和推送覆盖 `master`、`main`、`develop`。GitHub 只从默认分支启动定时任务；
+`nightly.yml` 和它调用的 `integration.yml` 需同时存在于默认分支。任务启动后才会检出 `develop`。
+
+Python 语句覆盖率门槛为 60%，Win64
 默认和宿主 libc 两种配置的 C 行覆盖率门槛分别为 80%、83%。框架 CI 上传覆盖率报告
 和 Sanitizer 日志。芯片检查仅编译对象，不链接固件、不上板。
 
 ### 跨仓库版本与发布顺序
+
+`dependencies.toml` 固定集成测试需要的源码、测试和构建脚本。应用工程使用独立的
+[`packages.toml`](../document/scripts/package/package.md#工程清单-packagestoml) 选择所需的包。
 
 1. 各子仓库的源码、`ci/` 和 `tests/` 随同一提交发布。厂商平台提供 `ci/<平台>/compile.py`，
    Windows 提供 `tests/sim_test.c`，组件提供 `tests/*.c`，驱动组件还需提供 `tests/drivers.hts`。

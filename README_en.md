@@ -39,16 +39,16 @@ bare-metal and RTOS firmware.
   |  | FIFO/Slab/Hashmap/Log/Printf/Initcall | sprintf / sscanf            |  |
   |  +---------------------------------------+-----------------------------+  |
   |  +---------------------------------------------------------------------+  |
-  |  | Platform Layer (platform/, installed via package install        )   |  |
-  |  | Kernel ports mr_port_* (Clock/IRQ/Output/Assert/Cache/Trace)        |  |
-  |  | + Driver backends                                                   |  |
+  |  | Installed sources                                                   |  |
+  |  | platform/    : mr_port_* and on-chip driver backends                |  |
+  |  | components/  : external chip drivers and optional libraries         |  |
   |  +---------------------------------------------------------------------+  |
   +-----------------------------------^-------------------------^-------------+
-                                      | package install         | Pre-build
+                                      | package install / sync  | Pre-build
   +-----------------------------------+------+  +---------------+-------------+
-  | Platform Packages                        |  | Host CLI (python scripts)   |
+  | Source packages                          |  | Host CLI (python scripts)   |
   | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  |                                          |  | package / sections / mdk    |
+  | External chip drivers / Crypto           |  | package / sections / mdk    |
   +------------------------------------------+  +-----------------------------+
 ```
 
@@ -109,6 +109,14 @@ Platform ports live in separate Git repositories and are installed into `platfor
 | **Xilinx Zynq-7000** | `xilinx,zynq7000` | Classic Vitis Standalone BSP for CPU0, with GIC and on-chip peripherals               | [Zynq-7000 Port](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) |
 | **Windows (Host)**   | `win`             | Host simulation and unit test execution                                               | [Windows Port](https://github.com/mrXena/platform-windows/blob/main/README.md)               |
 
+## Optional Components
+
+`drivers/` defines the common peripheral interfaces. For example, the platform
+package implements on-chip GPIO, while an external PCA9555 uses a separate
+driver from [component-drivers](https://github.com/mrXena/component-drivers).
+[component-crypto](https://github.com/mrXena/component-crypto) provides the
+`crypto` package. A project can install multiple components and at most one platform package.
+
 ## Quick Start
 
 > The commands below assume your working directory is the `mrX/` root and
@@ -120,14 +128,21 @@ Platform ports live in separate Git repositories and are installed into `platfor
 python -m pip install -r scripts/requirements.txt
 ```
 
-### 2. Install a Target Platform
+### 2. Install the Platform and Required Components
 
-You must install a platform before running Kconfig so platform-specific options
-appear in the menu (STM32 example below; see the links above for other platforms. Git is required):
+Install packages before running Kconfig. The commands below require Git.
+Skip the platform package if your application supplies its own port.
 
 ```bash
 python scripts package install https://github.com/mrXena/platform-st.git --ref v1.0.0 --path stm32
+
+# Optional: install the driver if the board uses a PCA9555
+python scripts package install https://github.com/mrXena/component-drivers.git --ref v1.0.0 --path gpio/pca9555
 ```
+
+If your project already has a `packages.toml`, run `python scripts package sync` instead.
+See [Package Management](document/scripts/package/package.md) and the
+[Usage Guide](document/usage.md) for setup and migration instructions.
 
 ### 3. Configure Features & Generate Headers
 
@@ -135,8 +150,8 @@ python scripts package install https://github.com/mrXena/platform-st.git --ref v
 # Open interactive menuconfig and generate include/mrX/mr_config.h
 python scripts kconfig
 
-# (Optional) Compile board-level .hts into include/mrX/mr_hardgen.h for hardware-tree drivers
-python scripts htc -i <board>.hts
+# Required with MR_USE_DRIVER: substitute your board file
+python scripts htc -i board.hts
 ```
 
 ### 4. Integrate into Your Build & Linker Script
@@ -187,6 +202,8 @@ arguments to launch an interactive shell):
 | Command                                             | Description                                                   |
 |:----------------------------------------------------|:--------------------------------------------------------------|
 | `python scripts package install <source>`           | Install a local or Git source package                        |
+| `python scripts package sync`                      | Install or update packages from `packages.toml`              |
+| `python scripts package status --check`            | Check installed files for changes or missing files           |
 | `python scripts kconfig [--no-ui]`                  | Launch menuconfig or generate `mr_config.h` non-interactively |
 | `python scripts htc -i <board>.hts`                 | Compile `.hts` / `.htsi` into `mr_hardgen.h`                  |
 | `python scripts sections -i <link>.lds`             | Idempotently inject mrX registration sections into GNU ld     |

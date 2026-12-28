@@ -35,7 +35,7 @@ python ./scripts htc -i boards/demo.hts -B drivers_ext --require-binding --stric
 | `-o`, `--output`        | `./include/mrX/mr_hardgen.h` | 输出头文件路径，父目录不存在时自动创建                     |
 | `-I <目录>`             | 无                           | 附加包含搜索目录，可重复指定                               |
 | `-B`, `--bindings`      | 无                           | 附加绑定目录或 `*.binding.toml` 文件，可重复指定           |
-| `--no-default-bindings` | 关闭                         | 跳过自动加载内置 `drivers/` 与已安装的 `platform/` 下的绑定文件        |
+| `--no-default-bindings` | 关闭                         | 跳过 `drivers/`、`components/` 和 `platform/` 下的默认绑定文件 |
 | `--require-binding`     | 关闭                         | 启用节点存在 `compatible` 但缺少对应绑定文件时报错         |
 | `--strict-bindings`     | 关闭                         | 命中绑定的节点出现未声明属性时报错（默认放行，仅提示拼写） |
 | `--no-cpp`              | 关闭                         | 跳过外部 C 预处理器，强制使用内置有限预处理器              |

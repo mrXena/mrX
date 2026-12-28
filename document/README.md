@@ -3,37 +3,8 @@
 **mrX** 是面向嵌入式系统的模块化 C 基础框架与工具链，通过统一的端口契约与设备模型屏蔽底层硬件及
 SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准外设驱动和虚拟文件系统。
 
-```text
-  +---------------------------------------------------------------------------+
-  |              Your Application Project (Business Code / Build)             |
-  +-----------------------------+-------------------------------+-------------+
-                                | Call API / mr_user_init()     ^ Generate
-                                v                               | headers &
-  +-------------------------------------------------------------+ linker -----+
-  |                               mrX Framework                               |
-  |                                                                           |
-  |  +---------------------------------------+-----------------------------+  |
-  |  | Device Drivers (drivers/)             | File System (fs/)           |  |
-  |  | GPIO/UART/I2C/SPI/ADC/DAC/DMA/TMR/PWM | VFS / RootFS / RamFS        |  |
-  |  | WDT/FLASH/ETH/CAN/RAM                 |                             |  |
-  |  +---------------------------------------+-----------------------------+  |
-  |  | Kernel Services (kernel/)             | C Library (libc/)           |  |
-  |  | Object/Clock/Timer/Work/Wait/IRQ      | malloc / string             |  |
-  |  | FIFO/Slab/Hashmap/Log/Printf/Initcall | sprintf / sscanf            |  |
-  |  +---------------------------------------+-----------------------------+  |
-  |  +---------------------------------------------------------------------+  |
-  |  | Platform Layer (platform/, installed via package install        )   |  |
-  |  | Kernel ports mr_port_* (Clock/IRQ/Output/Assert/Cache/Trace)        |  |
-  |  | + Driver backends                                                   |  |
-  |  +---------------------------------------------------------------------+  |
-  +-----------------------------------^-------------------------^-------------+
-                                      | package install         | Pre-build
-  +-----------------------------------+------+  +---------------+-------------+
-  | Platform Packages                        |  | Host CLI (python scripts)   |
-  | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  |                                          |  | package / sections / mdk    |
-  +------------------------------------------+  +-----------------------------+
-```
+架构图见 [mrX 首页](../README.md#架构概览)。本仓库维护框架 API、移植契约与构建工具。
+平台和组件独立发布，安装后与框架一起编译。
 
 ---
 
@@ -42,7 +13,10 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 根据你的角色选择入口：
 
 - **我要把 mrX 接入现有工程**：直接看 [框架使用指南](usage.md)（环境准备 →
-  安装平台 → Kconfig → 硬件树 HTC → 构建与链接段 → `mr_user_init()`）。
+  安装平台与组件 → Kconfig → 硬件树 HTC → 构建与链接段 → `mr_user_init()`）。
+- **我要迁移旧工程或在新环境恢复依赖**：查看[接入指南](usage.md)和[工程清单](scripts/package/package.md#工程清单-packagestoml)。
+- **我要使用外扩芯片或加密算法**：查找[驱动包名与路径](drivers/README.md)，或查看
+  [crypto 组件](https://github.com/mrXena/component-crypto)的配置与 API。
 - **我要适配新芯片或写外设驱动**：先看 [平台移植层](platform/platform.md) 了解
   `mr_port_*` 契约，再到对应驱动目录看 `porting.md`。
 - **我要用命令行工具生成配置或代码**：看 [主机脚本](scripts/README.md)（
@@ -59,6 +33,8 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 | [平台移植层](platform/platform.md) | 平台包安装、`package.toml` 规范与 `mr_port_*` 移植契约                   |
 | [主机脚本](scripts/README.md)      | `python scripts` 及 `kconfig`、`htc`、`package`、`sections`、`mdk` 用法 |
 | [测试框架](test/test.md)           | 单元测试注册宏与运行方式                                                 |
+| [性能基准](../benchmark/README.md) | Win64 计时、堆用量、裸机镜像体积与开发板接入 |
+| [持续集成](../ci/README.md)        | 框架测试、固定版本集成测试与跨仓库兼容性检查 |
 
 ### 平台包
 
