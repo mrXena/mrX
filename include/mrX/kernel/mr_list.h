@@ -154,6 +154,15 @@ MR_INLINE mr_bool_t mr_list_is_empty(mr_list_t *head) {
     for ((_pos) = (_head)->next; (_pos) != (_head); (_pos) = (_pos)->next)
 
 /**
+ * @brief This macro function iterates through the list in reverse order.
+ *
+ * @param _pos The pointer to the element.
+ * @param _head The list head.
+ */
+#define MR_LIST_FOR_EACH_PREV(_pos, _head)                                     \
+    for ((_pos) = (_head)->prev; (_pos) != (_head); (_pos) = (_pos)->prev)
+
+/**
  * @brief This macro function iterates through the list in safe order.
  *
  * @param _pos The pointer to the element.

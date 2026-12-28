@@ -418,23 +418,18 @@ mr_err_t mr_workqueue_delayed_work(mr_workqueue_t *queue, mr_work_t *work,
     tick = tick & (~MR_TIMER_PERIODIC);
     work->state.tick = mr_clock_tick() + tick;
 
-    /* Insert work into workqueue delayed list */
-    MR_LIST_FOR_EACH(l, &queue->tlist) {
+    /* Check workqueue delayed list */
+    MR_LIST_FOR_EACH_PREV(l, &queue->tlist) {
         w = MR_LIST_ENTRY(l, mr_work_t, list);
 
         /* Compare timeout tick */
         if ((work->state.tick - w->state.tick) < (MR_TICK_MAX / 2)) {
-            continue;
+            break;
         }
+    }
 
-        /* Move work into position */
-        mr_list_move(&work->list, &w->list);
-        break;
-    }
-    if (l == &queue->tlist) {
-        /* Append work */
-        mr_list_move(&work->list, &queue->tlist);
-    }
+    /* Add work to delayed list */
+    mr_list_move(&work->list, l->next);
 
     /* Check whether work is first */
     if (&work->list == queue->tlist.next) {

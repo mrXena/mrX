@@ -518,8 +518,9 @@ MR_TEST(timer, deep_fire_order_two_oneshots) {
     MR_TEST_ASSERT_EQ_INT(ret, 0);
     ret = mr_timer_init(&timer_b, deep_timer_mark_b, &deep_timer_count_b, 4);
     MR_TEST_ASSERT_EQ_INT(ret, 0);
-    MR_TEST_ASSERT_EQ_INT(mr_timer_start(&timer_a), 0);
+    /* Start the longer timer first to exercise insertion before the head. */
     MR_TEST_ASSERT_EQ_INT(mr_timer_start(&timer_b), 0);
+    MR_TEST_ASSERT_EQ_INT(mr_timer_start(&timer_a), 0);
 
     /* Increase clock */
     mr_clock_increase(2);
