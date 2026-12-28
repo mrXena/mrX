@@ -70,8 +70,8 @@ PR 和推送覆盖 `master`、`main`、`develop`。Python 语句覆盖率门槛�
    Windows 提供 `tests/sim_test.c`，组件提供 `tests/*.c`，驱动组件还需提供 `tests/drivers.hts`。
 2. 在提交框架前，将 [dependencies.toml](dependencies.toml) 的六个 `ref` 更新为包含
    测试资源的完整提交 SHA，并确保这些提交可从 GitHub 获取。
-3. 框架发布后，将 GitHub 组织变量 `MRX_CI_REF` 设置为框架提交 SHA，供子仓库复用；
-   未设置时检出 `develop`。定时任务从默认分支启动。厂商仓库检查官方最新 SDK，
+3. 子仓库工作流固定框架提交 SHA，可用 GitHub 组织变量 `MRX_CI_REF` 统一覆盖。
+   定时任务从默认分支启动。厂商仓库检查官方最新 SDK，
    主仓库 Nightly 固定 SDK。
 
 本地覆盖和最新分支检查会加载对应仓库的 Python 和 C 测试代码，请只使用可信来源。
