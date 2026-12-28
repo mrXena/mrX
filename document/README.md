@@ -38,7 +38,7 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 
 ### 平台包
 
-平台适配、安装命令与芯片运行期说明由各平台仓库的 `README.md` 维护：
+各平台包在包目录维护接入说明。包含文档的版本安装后可直接查阅 `platform/README.md`：
 
 | 目标               | 包名              | 文档                                                                                                         |
 |--------------------|-------------------|--------------------------------------------------------------------------------------------------------------|
@@ -88,7 +88,7 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 
 通用驱动模型与生命周期见 [驱动框架 Driver](drivers/driver.md)，跨外设联动见 [驱动组合示例](drivers/examples.md)。
 
-外扩芯片驱动（GPIO 扩展、ADC、DAC、PWM、SPI NOR Flash）由 [component-drivers](https://github.com/mrXena/component-drivers) 仓库按包提供，芯片属性、示例与串行总线通用行为见该仓库的 `README.md`。
+外扩芯片驱动（GPIO 扩展、ADC、DAC、PWM、SPI NOR Flash）由 [component-drivers](https://github.com/mrXena/component-drivers) 仓库按包提供，从仓库索引进入各包的 `README.md` 查看接线、属性与示例。安装后可在 `components/<包名>/README.md` 离线查阅。
 
 | 外设  | 使用文档                           | 移植文档（Backend）                    |
 |-------|------------------------------------|----------------------------------------|

@@ -117,6 +117,10 @@ driver from [component-drivers](https://github.com/mrXena/component-drivers).
 [component-crypto](https://github.com/mrXena/component-crypto) provides the
 `crypto` package. A project can install multiple components and at most one platform package.
 
+Packages that ship documentation install it to `platform/README.md` or
+`components/<name>/README.md`. The older tags used below predate this layout;
+see the [package index](document/README.md#平台包) for online guides.
+
 ## Quick Start
 
 > The commands below assume your working directory is the `mrX/` root and

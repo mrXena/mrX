@@ -29,8 +29,8 @@ python ./scripts mdk add -p app.uvprojx -s src/main.c -g Sources
 python ./scripts mdk add -p app.uvprojx -s kernel -g Kernel
 
 # 在 mrX 根目录执行：包变更后同步已安装的源码
-python ./scripts mdk sync -p app.uvprojx -s platform -g Platform -x '*.toml'
-python ./scripts mdk sync -p app.uvprojx -s components -g Components -x '*.toml'
+python ./scripts mdk sync -p app.uvprojx -s platform -g Platform -x '*.toml' -x '*.md'
+python ./scripts mdk sync -p app.uvprojx -s components -g Components -x '*.toml' -x '*.md'
 
 # 从工程中移除文件或目录条目（不删除磁盘文件）
 python ./scripts mdk del -p app.uvprojx -s src/old.c

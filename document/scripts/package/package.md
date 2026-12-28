@@ -79,7 +79,12 @@ repository = "https://github.com/mrXena/component-crypto"
 [files]
 "include" = "include/mrX/components/crypto"
 "src"     = "components/crypto"
+"README.md" = "components/crypto/README.md"
 ```
+
+文档需要显式映射或包含在已映射的目录中。平台包通常将包根目录的 `README.md` 映射到
+`platform/README.md`，组件包则安装到 `components/<包名>/README.md`。这些文件也参与
+`status --check`、更新与卸载。早期标签的清单可能不含文档。
 
 - `[package]` 中 `name` 和 `version` 必填。名称支持字母、数字、点、逗号、下划线和连字符。
 - `[files]` 左侧相对于包目录，右侧相对于输出根目录。目录递归复制，单文件目标可用尾部

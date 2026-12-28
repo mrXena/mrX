@@ -104,6 +104,12 @@ python scripts package list
 | `pca9555` | `components/pca9555/` 下的源码与 binding | 启用 GPIO、I2C，在板级 `.hts` 中声明芯片及总线，再运行 HTC |
 | `crypto` | `components/crypto/` 和 `include/mrX/components/crypto/` | 在 Kconfig 的 `Crypto: Cryptographic algorithms` 菜单中选择算法 |
 
+### 查阅已安装版本的文档
+
+优先阅读 `platform/README.md` 和 `components/<包名>/README.md`。上方示例使用的早期标签未包含文档，
+可在对应仓库切换到相同标签查看当时的说明。新工程可用 `--ref main` 试装，验证后把安装记录中的完整 `commit`
+填入 `packages.toml` 的 `ref`，让源码和文档一起固定。请将项目笔记保存在包目录以外，避免与包更新冲突。
+
 ### 从旧版工程迁移
 
 1. 保留原工程和本地改动，在干净的新版 mrX 目录中安装依赖。把原来从 `arch/` 选用的适配换成

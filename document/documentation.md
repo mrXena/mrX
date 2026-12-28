@@ -98,9 +98,11 @@ document/
 （非平凡模块在此补充架构图、数据结构、并发保护与关键源码路径）
 ```
 
-### 4.2 外设扩展芯片章节（`component-drivers` 仓库 README 中的芯片小节）
+### 4.2 外扩芯片驱动（`component-drivers/<类别>/<包名>/README.md`）
 
-扩展芯片驱动文档随组件仓库维护，不再放在 `document/` 下。复用标准驱动 API 的扩展芯片，不重复介绍公共接口，按以下轻量结构编写：
+仓库首页维护包索引和通用行为，每个驱动包在 `package.toml` 同级维护独立的 `README.md`。
+将文档[映射到安装目录](scripts/package/package.md)，链接同包文件时使用安装后仍有效的相对路径，跨仓库引用使用完整 URL。
+复用标准驱动 API 的扩展芯片，不重复介绍公共接口，按以下轻量结构编写：
 
 ```markdown
 # 芯片/扩展名（EnglishName）
@@ -109,8 +111,16 @@ document/
 
 | 项目 | 说明 |
 |---|---|
-| 启用方式 | 随 `MR_USE_DRIVER_XXX` 编译，由 HardTree `compat` 节点触发 |
+| 启用方式 | 随 `MR_USE_DRIVER_XXX` 编译，由 HardTree `compatible` 节点触发 |
 | 头文件 | 复用 `<mrX/drivers/xxx/mr_xxx.h>` |
+
+## 安装与配置
+
+（列出安装命令、包路径及 Kconfig 依赖）
+
+## 接线与 HardTree 示例
+
+（注明引脚、地址或片选以及需要替换的控制器标签；节点名与 C 示例一致）
 
 ## HardTree 属性
 
@@ -118,7 +128,7 @@ document/
 
 ## 快速上手
 
-（查找、setup 及调用公共驱动 API 的短示例）
+（说明控制器初始化顺序，演示查找、setup、公共 API 调用与引用释放）
 
 ## 运行语义与限制
 

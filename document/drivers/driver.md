@@ -169,7 +169,7 @@ stateDiagram-v2
 
 ## 子模块索引
 
-跨外设联动顺序见 [驱动组合与进阶示例](examples.md)，I2C/SPI 外扩芯片的通用约束与芯片文档见 [component-drivers](https://github.com/mrXena/component-drivers) 仓库 README。
+跨外设联动顺序见 [驱动组合与进阶示例](examples.md)，I2C/SPI 外扩芯片的通用约束与芯片文档见 [component-drivers](https://github.com/mrXena/component-drivers) 仓库索引及各包的 `README.md`。
 
 | 驱动     | 用户文档                                                                                                                                                                                                                                                                                                                                                              | 移植文档                       | 主类型                 |
 |----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|------------------------|
@@ -187,4 +187,4 @@ stateDiagram-v2
 | RAM      | [ram.md](ram/ram.md)                                                                                                                                                                                                                                                                                                                                                  | [porting.md](ram/porting.md)   | `MR_DRIVER_TYPE_RAM`   |
 | ETH      | [eth.md](eth/eth.md)                                                                                                                                                                                                                                                                                                                                                  | [porting.md](eth/porting.md)   | `MR_DRIVER_TYPE_ETH`   |
 | CAN      | [can.md](can/can.md)                                                                                                                                                                                                                                                                                                                                                  | [porting.md](can/porting.md)   | `MR_DRIVER_TYPE_CAN`   |
-| 扩展芯片 | 见 [component-drivers](https://github.com/mrXena/component-drivers) 仓库 README（HC165 / HC595 / PCF8574 / MCP23x17 / PCA9555 / ADS1x15 / MCP3008 / MCP4725 / MCP4922 / PCA9685 / SPI NOR） | —                              | 复用对应总线/外设驱动  |
+| 扩展芯片 | 见 [component-drivers](https://github.com/mrXena/component-drivers) 仓库索引（HC165 / HC595 / PCF8574 / MCP23x17 / PCA9555 / ADS1x15 / MCP3008 / MCP4725 / MCP4922 / PCA9685 / SPI NOR） | —                              | 复用对应总线/外设驱动  |

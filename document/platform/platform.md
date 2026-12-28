@@ -119,6 +119,7 @@ version = "1.0.0"
 exclusive = "platform"
 
 [files]
+"README.md"        = "platform/README.md"
 "include/platform" = "include/mrX/platform"
 "platform"         = "platform"
 ```
@@ -127,7 +128,7 @@ exclusive = "platform"
    `cache.c`、`trace.c`）。
 3. 在 `platform/platform.c` 中实现 `mr_platform_init()`，按依赖顺序初始化时钟源、中断和输出通道；如启用
    `MR_USE_IRQ_DEFER`，在 `platform/irq/` 完成延迟中断接线。
-4. 在平台目录下补充 `README.md`，记录该芯片特有的运行期语义（如时间量化、中断顺序与硬件限制）。
+4. 在 `package.toml` 同级编写 `README.md`，记录该芯片特有的运行期语义（如时间量化、中断顺序与硬件限制）。
 
 ### 验收要点
 

@@ -133,4 +133,4 @@ GPIO 公共层 (drivers/gpio/gpio.c + include/mrX/drivers/gpio/mr_gpio.h)
 底层 Backend / 扩展芯片驱动 (pin_configure, pin_write, port_write, ...)
 ```
 
-GPIO 驱动类在 `drivers/gpio/gpio.c` 中仅注册了 `release` 回调（用于释放 `MR_DRIVER_DATA(drv)`），无 `init`/`deinit` 阶段，`mr_driver_setup` 直接标记就绪。除片上外设 backend 外，基于 GPIO/I2C/SPI 的扩展芯片驱动（如 HC165、HC595、MCP23x17、PCA9555、PCF8574）由 [component-drivers](https://github.com/mrXena/component-drivers) 组件包提供（安装后位于 `components/`，文档见该仓库 README），均实现同一张 `mr_gpio_ops_t`。
+GPIO 驱动类在 `drivers/gpio/gpio.c` 中仅注册了 `release` 回调（用于释放 `MR_DRIVER_DATA(drv)`），无 `init`/`deinit` 阶段，`mr_driver_setup` 直接标记就绪。除片上外设 backend 外，基于 GPIO/I2C/SPI 的扩展芯片驱动（如 HC165、HC595、MCP23x17、PCA9555、PCF8574）由 [component-drivers](https://github.com/mrXena/component-drivers) 组件包提供（安装后位于 `components/`，接线与示例见[驱动包索引](../README.md#外扩芯片驱动组件)链接的各包文档），均实现同一张 `mr_gpio_ops_t`。

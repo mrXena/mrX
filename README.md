@@ -93,6 +93,8 @@ mrX/
 
 `drivers/` 提供通用外设接口。以 GPIO 为例，片上 GPIO 由平台包实现，外接 PCA9555 则从 [component-drivers](https://github.com/mrXena/component-drivers) 按芯片安装。[component-crypto](https://github.com/mrXena/component-crypto) 提供加密算法包 `crypto`。同一工程可以安装多个组件包，平台包只能选一个。
 
+随包安装的文档位于 `platform/README.md` 和 `components/<包名>/README.md`。下方示例固定的早期标签未包含这些文件，可通过[包索引](document/README.md#平台包)查阅在线文档。
+
 ## 快速开始
 
 > 以下主机命令均假设当前工作目录为 `mrX/` 根目录，主机需要 **Python 3.11+**；目标代码编译需要支持 **C11** 的 **GCC / Clang / Arm Compiler（Keil MDK）**（不支持 MSVC）。
