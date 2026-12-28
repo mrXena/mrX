@@ -1,16 +1,38 @@
 # mrX 性能基准
 
-在仓库根目录执行。`benchmark/` 是独立应用，所有用例、入口、配置、统计和自测都在本目录。
-构建工具复用仓库现有的工作区快照、编译器发现和裸机构建命令，mrX 无需引入基准代码。
-建议关闭其他构建任务，保持相同的 CPU、电源模式、工具链和配置。基准独立于正确性矩阵。
+`benchmark/` 是独立应用，提供 Win64 性能测量和裸机启动镜像体积统计。
+两种模式都复用 [CI 构建工具](../ci/README.md)，需要在 Git 检出的 mrX 根目录运行。
+基准独立于正确性测试。计时前建议关闭其他构建任务，保持相同的 CPU、电源模式和工具链。
+
+## 运行前准备
+
+使用 Python 3.11+，先执行 `python -m pip install -r scripts/requirements.txt`。
+按测量目标准备工具链：
+
+| 模式 | 工具链 | 平台与配置 |
+|---|---|---|
+| 默认或 `--suite` | Windows x64、MinGW-w64 GCC 和 GNU ld | 在临时工作区安装 `win`，使用 [win64.config](win64/win64.config) 和 [board.hts](win64/board.hts) |
+| `--size` | ARM、RISC-V 裸机 GCC 和配套的 `nm`；可用 `--target` 只选一种 | 使用 [裸机端口桩](../ci/baremetal/stub.c) 和 [CI 配置](../ci/baremetal/configs/)，无需厂商 SDK |
+
+Win64 默认从 [ci/dependencies.toml](../ci/dependencies.toml) 读取 `platform-windows`
+的固定提交。首次下载需要访问 GitHub，之后可复用 `~/.cache/mrx/package/` 中的对象。
+无需卸载应用当前的平台。两种模式都不会把应用已安装的可选组件计入结果。
+
+## 运行与比较
 
 ```powershell
 python benchmark/run.py
 python benchmark/run.py --suite timer
 python benchmark/run.py --size
 python benchmark/run.py --size --target arm-none-eabi -j 4
-python benchmark/run.py --compare build/benchmark/run-XXXXXXXX/results.json
 python -m unittest benchmark.test_report
+```
+
+将 `run-XXXXXXXX` 替换为对应模式的基线目录，保留原来的 `--suite` 或 `--size`、`--target` 选项：
+
+```powershell
+python benchmark/run.py --suite timer --compare build/benchmark/run-XXXXXXXX/results.json
+python benchmark/run.py --size --compare build/benchmark/run-XXXXXXXX/results.json
 ```
 
 每次在 `build/benchmark/run-*/` 新建目录，保留 `summary.txt`、`results.json`、构建日志、
@@ -19,6 +41,15 @@ python -m unittest benchmark.test_report
 JSON 记录 Git HEAD、工作区是否有修改、工具链、配置摘要及机器信息。有未提交修改时，
 HEAD 不能完整标识源码。把选定的 `results.json` 保存为基线，再用同一组参数加 `--compare`
 比较 P50 百分比、堆用量或镜像字节差（正值表示耗时或占用增加）。结果只报告，不设置性能门槛。
+
+顶层 `revision` 和 `dirty` 描述 mrX 仓库。Win64 另在 `builds.win64.platform_windows`
+记录实际安装的 `win` 包版本、来源类型、提交和 `files_sha256`。文件摘要由安装记录中的
+目标路径和各文件 SHA-256 按路径排序后计算，能识别同一版本下的源码改动。
+
+若将 `MRX_CI_SOURCE_PLATFORM_WINDOWS` 设为本地平台目录的绝对路径，来源标为 `local`。
+目录根部有 `.git` 时还记录 HEAD 和工作区 `dirty` 状态；无提交时 `commit` 为 `null`。
+`--compare` 要求平台记录完全一致，差异会列出字段名。即使只修改本地仓库的文档，
+`dirty` 状态变化也会阻止比较。缺少平台记录的旧 Win64 基线需重新生成，裸机基线不受影响。
 
 ## Win64 测量口径
 
@@ -76,7 +107,8 @@ TSC 是参考时间，不是 CPU 核心周期。系统抢占、频率和缓存�
 
 ## 开发板接入
 
-1. 按正常应用配置 mrX，按需启用 Timer、Work、内部堆及 RAMFS。
+1. 按[框架使用指南](../document/usage.md)安装目标平台或提供自定义端口，
+   按需启用 Timer、Work、内部堆及 RAMFS。
 2. 将 `benchmark/` 加入应用头文件搜索路径，编译 `benchmark.c` 及本目录下
    `kernel/`、`libc/`、`fs/` 的 C 文件。`win64/` 仅供宿主机使用。
 3. 在 `mr_user_init()` 后调用下例。提供自由运行的 32 位计数器 `read_counter` 和采样接收器

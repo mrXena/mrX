@@ -1,15 +1,51 @@
 """Check benchmark units and ELF load/run memory accounting."""
 
 from pathlib import Path
+import json
 import struct
 import tempfile
 import unittest
 
 from benchmark.report import samples, summary
+from benchmark.run import windows_package
 from benchmark.size import footprint
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_installed_windows_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / ".package/win.json"
+            manifest.parent.mkdir()
+
+            def installed(files, **origin):
+                data = dict(package_version="1.0.1", files=files, **origin)
+                manifest.write_text(json.dumps(data), encoding="utf-8")
+                return windows_package(root)
+
+            files = {"platform/irq.c": "a" * 64, "platform/clock.c": "b" * 64}
+            pin = installed(files, commit="c" * 40)
+            self.assertEqual((pin["version"], pin["commit"]), ("1.0.1", "c" * 40))
+            local = installed(dict(reversed(files.items())), source=str(root))
+            self.assertEqual(local["source"], "local")
+            self.assertIsNone(local["commit"])
+            self.assertEqual(pin["files_sha256"], local["files_sha256"])
+            files["platform/irq.c"] = "d" * 64
+            self.assertNotEqual(local["files_sha256"],
+                                installed(files, source=str(root))["files_sha256"])
+
+    def test_windows_baseline_guard(self):
+        port = dict(version="1.0.1", source="git", commit="a" * 40, files_sha256="b" * 64)
+        data = {"schema": 1, "builds": {"win64": {"platform_windows": port}},
+                "metrics": {}, "sizes": {}}
+        self.assertIn(port["commit"], summary(data, data))
+        with self.assertRaisesRegex(ValueError, "regenerate"):
+            summary(data, dict(data, builds={"win64": {}}))
+        for key in port:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "mismatch: " + key):
+                old = {"platform_windows": {**port, key: "changed"}}
+                summary(data, dict(data, builds={"win64": old}))
+
     def test_batch_calibration_percentiles_and_throughput(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "samples.csv"

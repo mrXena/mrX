@@ -23,6 +23,25 @@ from ci.run import TARGETS
 from ci.common.workspace import isolated_workspace, resolve_output_dir
 
 
+def windows_package(workspace: Path) -> dict:
+    """Identify the installed port before the private workspace is removed."""
+    record = json.loads((workspace / ".package/win.json").read_text(encoding="utf-8"))
+    files = json.dumps(record["files"], sort_keys=True, separators=(",", ":"))
+    commit = record.get("commit")
+    info = {"version": record["package_version"], "source": "git" if commit else "local",
+            "commit": commit, "files_sha256": hashlib.sha256(files.encode()).hexdigest()}
+    if not commit:
+        root = Path(record["source"])
+        if (root / ".git").exists():
+            head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root,
+                                  capture_output=True, text=True, timeout=15)
+            if head.returncode == 0:
+                info["commit"] = head.stdout.strip()
+            info["dirty"] = bool(subprocess.check_output(
+                ["git", "status", "--porcelain"], cwd=root, timeout=15))
+    return info
+
+
 def build(output: Path, name: str, target: str, jobs: int, options: list[str]) -> dict:
     print(f"-- Building {name}", flush=True)
     tc = toolchain.discover(target, base=cached_env(ROOT, dict(os.environ)), pthread=False)
@@ -30,6 +49,8 @@ def build(output: Path, name: str, target: str, jobs: int, options: list[str]) -
                                       text=True, timeout=15).splitlines()[0]
     directory = output / name
     log = output / f"{name}.log"
+    metadata = {"compiler": version, "machine": tc.machine,
+                "optimization": "-O2" if target == "win64" else "-Os"}
     with log.open("wb") as stream:
         if target == "win64":
             directory.mkdir()
@@ -38,6 +59,8 @@ def build(output: Path, name: str, target: str, jobs: int, options: list[str]) -
                        str(directory), tc.compiler, tc.linker, str(jobs), *options]
                 proc = subprocess.run(cmd, cwd=workspace, env=tc.env,
                                       stdout=stream, stderr=subprocess.STDOUT)
+                if proc.returncode == 0:
+                    metadata["platform_windows"] = windows_package(workspace)
         else:
             cmd = [sys.executable, "-B", "ci/run.py", "--target", target, "--skip-scripts",
                    "--cc", tc.compiler, "--werror", "-j", str(jobs), "--build-dir",
@@ -52,9 +75,8 @@ def build(output: Path, name: str, target: str, jobs: int, options: list[str]) -
             subprocess.run([nm, "-S", "--defined-only", str(directory / TARGETS[target].output_name)],
                            env=tc.env, stdout=stream, check=True, timeout=30)
     config = (output / name / ".config").read_bytes()
-    return {"compiler": version, "machine": tc.machine,
-            "optimization": "-O2" if target == "win64" else "-Os",
-            "config_sha256": hashlib.sha256(config).hexdigest()}
+    metadata["config_sha256"] = hashlib.sha256(config).hexdigest()
+    return metadata
 
 
 def main() -> None:

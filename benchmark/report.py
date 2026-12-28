@@ -38,7 +38,16 @@ def samples(path: Path) -> tuple[dict, dict]:
 
 
 def summary(result: dict, baseline: dict | None = None) -> str:
+    port = result["builds"].get("win64", {}).get("platform_windows")
     if baseline is not None:
+        if port:
+            previous = baseline.get("builds", {}).get("win64", {}).get("platform_windows")
+            if not previous:
+                raise ValueError("Missing platform-windows metadata; regenerate the Win64 baseline")
+            if previous != port:
+                changed = [key for key in sorted(port.keys() | previous.keys())
+                           if port.get(key) != previous.get(key)]
+                raise ValueError(f"Baseline platform-windows mismatch: {', '.join(changed)}")
         if baseline.get("schema") != result["schema"] or baseline.get("builds") != result["builds"]:
             raise ValueError("Baseline build, configuration or schema mismatch")
         if result["metrics"]:
@@ -54,6 +63,11 @@ def summary(result: dict, baseline: dict | None = None) -> str:
                     raise ValueError(f"Baseline workload mismatch: {name}")
     old = baseline or {}
     lines = []
+    if port:
+        revision = port["commit"] or "unversioned"
+        dirty = " (dirty)" if port.get("dirty") else ""
+        lines.append(f"platform-windows {port['version']} [{port['source']}] {revision}{dirty}"
+                     f"  files_sha256: {port['files_sha256']}")
     if result["metrics"]:
         lines.append(f"{'Win64 ns/op':28} {'min':>9} {'avg':>9} {'p50':>9} "
                      f"{'p95':>9} {'p99':>9} {'max':>11} {'MB/s':>9}  p50 delta")
