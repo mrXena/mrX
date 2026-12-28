@@ -87,8 +87,10 @@ class PackageTests(unittest.TestCase):
         self.package("other", "lib", '[dependencies]\n"st,stm32" = "1.0"')
         self.cli("install", self.source)
         listing = self.cli("list")
-        self.assertRegex(listing, r"other\s*\|\s*1\.0")
-        self.assertRegex(listing, r"st,stm32\s*\|\s*1\.0")
+        # Rich uses spaces or ASCII pipes depending on the output encoding.
+        rows = [line.replace("|", " ").split() for line in listing.splitlines()]
+        self.assertIn(["other", "1.0", "-", "2", "OK"], rows)
+        self.assertIn(["st,stm32", "1.0", "-", "2", "OK"], rows)
         self.cli("uninstall", "st,stm32", "--force", success=False)
         self.cli("uninstall", "other")
         self.assertTrue((self.output / "src/main.c").is_file())
