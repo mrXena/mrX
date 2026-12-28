@@ -117,6 +117,10 @@ static mr_err_t ramfs_inode_alloc(mr_inode_type_t type, mr_inode_t **out) {
                 goto _exit_free;
             }
         }
+#else
+        else {
+            fops = MR_NULL;
+        }
 #endif /* defined(MR_USE_FS_RAMFS_FIFO) */
     } else {
         node = MR_NULL;
