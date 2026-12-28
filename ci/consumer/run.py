@@ -41,7 +41,7 @@ def run_cmd(cmd: list[str], env: dict[str, str], cwd: Path,
 
 def resolve_cc_env(cc_arg: str | None) -> tuple[str, dict[str, str]]:
     """Discover a native compiler with matching runtime libraries."""
-    from ci.toolchain import ToolchainError, discover
+    from ci.common.toolchain import ToolchainError, discover
 
     try:
         toolchain = discover("native", cc_arg)
@@ -175,7 +175,7 @@ def run_consumer_ci(cc_arg: str = "gcc", generator: str | None = None,
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    from ci.build import add_jobs_argument
+    from ci.common.build import add_jobs_argument
 
     parser = argparse.ArgumentParser(
         description="Verify out-of-repo CMake consumption of mrX::mrx"
@@ -199,15 +199,15 @@ def _run_job(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Keep consumer source and build state independent of other CI jobs."""
-    from ci.workspace import (
+    from ci.common.workspace import (
         exclusive_output, invoke_job, isolated_workspace,
         resolve_output_dir, validate_output_contents,
     )
 
     argv = list(sys.argv[1:] if argv is None else argv)
     args = parse_args(argv)
-    from ci.install import cached_env
-    from ci.toolchain import ToolchainError, requested_compiler, suppress_windows_dialogs
+    from ci.common.install import cached_env
+    from ci.common.toolchain import ToolchainError, requested_compiler, suppress_windows_dialogs
 
     suppress_windows_dialogs()
     env = cached_env(ROOT, dict(os.environ))

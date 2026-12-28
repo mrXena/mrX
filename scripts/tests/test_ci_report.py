@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ci import report, scheduler, toolchain
+from ci.common import report, scheduler, toolchain
 
 
 class CIReportTests(unittest.TestCase):

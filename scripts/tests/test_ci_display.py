@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ci import display
+from ci.common import display
 
 
 class DisplayTests(unittest.TestCase):

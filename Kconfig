@@ -4,3 +4,4 @@ mainmenu "mrX"
 # RSOURCE
 # ==================================
 rsource "include/mrX/*/Kconfig"
+orsource "include/mrX/components/*/Kconfig"

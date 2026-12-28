@@ -1,6 +1,6 @@
 # FLASH 驱动（FLASH）
 
-FLASH 驱动为片内 Flash 与片外 NOR Flash（SPI/QSPI/OSPI）提供统一的运行时几何探测、擦除区域查询以及按字节偏移的读取、编程与擦除接口（树内片外扩展见 [SPI NOR Flash](flash_spi_nor.md)）。
+FLASH 驱动为片内 Flash 与片外 NOR Flash（SPI/QSPI/OSPI）提供统一的运行时几何探测、擦除区域查询以及按字节偏移的读取、编程与擦除接口（片外 SPI NOR Flash 扩展由 [component-drivers](https://github.com/mrXena/component-drivers) 仓库按包提供，文档见其 README）。
 
 | 项目   | 说明                                                                   |
 |--------|------------------------------------------------------------------------|

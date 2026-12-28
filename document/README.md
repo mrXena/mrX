@@ -15,22 +15,23 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
   |  +---------------------------------------+-----------------------------+  |
   |  | Device Drivers (drivers/)             | File System (fs/)           |  |
   |  | GPIO/UART/I2C/SPI/ADC/DAC/DMA/TMR/PWM | VFS / RootFS / RamFS        |  |
-  |  | WDT/FLASH/ETH/CAN/RAM + Ext. Drivers  |                             |  |
+  |  | WDT/FLASH/ETH/CAN/RAM                 |                             |  |
   |  +---------------------------------------+-----------------------------+  |
   |  | Kernel Services (kernel/)             | C Library (libc/)           |  |
   |  | Object/Clock/Timer/Work/Wait/IRQ      | malloc / string             |  |
   |  | FIFO/Slab/Hashmap/Log/Printf/Initcall | sprintf / sscanf            |  |
   |  +---------------------------------------+-----------------------------+  |
   |  +---------------------------------------------------------------------+  |
-  |  | Platform Layer (platform/, installed from arch/ via platform cmd)   |  |
-  |  | Kernel ports mr_port_* (Tick/IRQ/Output/Assert/Cache) + Backends    |  |
+  |  | Platform Layer (platform/, installed via package install        )   |  |
+  |  | Kernel ports mr_port_* (Clock/IRQ/Output/Assert/Cache/Trace)        |  |
+  |  | + Driver backends                                                   |  |
   |  +---------------------------------------------------------------------+  |
   +-----------------------------------^-------------------------^-------------+
-                                      | platform install        | Pre-build
+                                      | package install         | Pre-build
   +-----------------------------------+------+  +---------------+-------------+
-  | Chip Port Repo (arch/)                   |  | Host CLI (python scripts)   |
+  | Platform Packages                        |  | Host CLI (python scripts)   |
   | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  |                                          |  | platform / sections / mdk   |
+  |                                          |  | package / sections / mdk    |
   +------------------------------------------+  +-----------------------------+
 ```
 
@@ -55,21 +56,20 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 | 文档                               | 内容                                                                     |
 |------------------------------------|--------------------------------------------------------------------------|
 | [框架使用指南](usage.md)           | 从零接入 mrX 的完整流程与常见构建排查                                    |
-| [平台移植层](platform/platform.md) | 平台包安装、`install.toml` 规范与 `mr_port_*` 移植契约                   |
-| [主机脚本](scripts/README.md)      | `python scripts` 及 `kconfig`、`htc`、`platform`、`sections`、`mdk` 用法 |
+| [平台移植层](platform/platform.md) | 平台包安装、`package.toml` 规范与 `mr_port_*` 移植契约                   |
+| [主机脚本](scripts/README.md)      | `python scripts` 及 `kconfig`、`htc`、`package`、`sections`、`mdk` 用法 |
 | [测试框架](test/test.md)           | 单元测试注册宏与运行方式                                                 |
 
-### 芯片厂商适配（[目录总览](arch/README.md)）
+### 平台包
 
-厂商级命名与分层规范放在 `document/arch/`，具体芯片系列的运行期行为与外设限制随源码放在
-`arch/<vendor>/<target>/README.md`。
+平台适配、安装命令与芯片运行期说明由各平台仓库的 `README.md` 维护：
 
-| 厂商 / 目标        | 适配规范                  | 芯片运行期说明                                          |
-|--------------------|---------------------------|---------------------------------------------------------|
-| ST (STM32)         | [st.md](arch/st/st.md)    | [stm32/README.md](../arch/st/stm32/README.md)           |
-| WCH (CH32)         | [wch.md](arch/wch/wch.md) | [ch32/README.md](../arch/wch/ch32/README.md)            |
-| Xilinx (Zynq-7000) | —                         | [zynq7000/README.md](../arch/xilinx/zynq7000/README.md) |
-| Windows (Host)     | —                         | [win/README.md](../arch/win/README.md)                  |
+| 目标               | 包名              | 文档                                                                                                         |
+|--------------------|-------------------|--------------------------------------------------------------------------------------------------------------|
+| ST (STM32)         | `st,stm32`        | [platform-st/stm32/README.md](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)                |
+| WCH (CH32)         | `wch,ch32`        | [platform-wch/ch32/README.md](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)               |
+| Xilinx (Zynq-7000) | `xilinx,zynq7000` | [platform-xilinx/zynq7000/README.md](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) |
+| Windows (Host)     | `win`             | [platform-windows/README.md](https://github.com/mrXena/platform-windows/blob/main/README.md)                 |
 
 ---
 
@@ -110,24 +110,26 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 
 ## 设备驱动（[目录总览](drivers/README.md)）
 
-通用驱动模型与生命周期见 [驱动框架 Driver](drivers/driver.md)，跨外设联动见 [驱动组合示例](drivers/examples.md)，串行总线外扩通用约定见 [串行总线外扩驱动共同行为](drivers/serial_peripheral.md)。
+通用驱动模型与生命周期见 [驱动框架 Driver](drivers/driver.md)，跨外设联动见 [驱动组合示例](drivers/examples.md)。
 
-| 外设  | 使用文档                           | 移植文档（Backend）                    | 扩展芯片                                                                                                                                                                                              |
-|-------|------------------------------------|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| GPIO  | [gpio.md](drivers/gpio/gpio.md)    | [porting.md](drivers/gpio/porting.md)  | [HC165](drivers/gpio/gpio_hc165.md)、[HC595](drivers/gpio/gpio_hc595.md)、[MCP23x17](drivers/gpio/gpio_mcp23x17.md)、[PCA9555](drivers/gpio/gpio_pca9555.md)、[PCF8574](drivers/gpio/gpio_pcf8574.md) |
-| UART  | [uart.md](drivers/uart/uart.md)    | [porting.md](drivers/uart/porting.md)  | —                                                                                                                                                                                                     |
-| I2C   | [i2c.md](drivers/i2c/i2c.md)       | [porting.md](drivers/i2c/porting.md)   | —                                                                                                                                                                                                     |
-| SPI   | [spi.md](drivers/spi/spi.md)       | [porting.md](drivers/spi/porting.md)   | —                                                                                                                                                                                                     |
-| ADC   | [adc.md](drivers/adc/adc.md)       | [porting.md](drivers/adc/porting.md)   | [ADS1x15](drivers/adc/adc_ads1x15.md)、[MCP3008](drivers/adc/adc_mcp3008.md)                                                                                                                          |
-| DAC   | [dac.md](drivers/dac/dac.md)       | [porting.md](drivers/dac/porting.md)   | [MCP4725](drivers/dac/dac_mcp4725.md)、[MCP4922](drivers/dac/dac_mcp4922.md)                                                                                                                          |
-| DMA   | [dma.md](drivers/dma/dma.md)       | [porting.md](drivers/dma/porting.md)   | —                                                                                                                                                                                                     |
-| TMR   | [tmr.md](drivers/tmr/tmr.md)       | [porting.md](drivers/tmr/porting.md)   | —                                                                                                                                                                                                     |
-| PWM   | [pwm.md](drivers/pwm/pwm.md)       | [porting.md](drivers/pwm/porting.md)   | [PCA9685](drivers/pwm/pwm_pca9685.md)                                                                                                                                                                 |
-| WDT   | [wdt.md](drivers/wdt/wdt.md)       | [porting.md](drivers/wdt/porting.md)   | —                                                                                                                                                                                                     |
-| RAM   | [ram.md](drivers/ram/ram.md)       | [porting.md](drivers/ram/porting.md)   | —                                                                                                                                                                                                     |
-| FLASH | [flash.md](drivers/flash/flash.md) | [porting.md](drivers/flash/porting.md) | [SPI NOR](drivers/flash/flash_spi_nor.md)                                                                                                                                                             |
-| ETH   | [eth.md](drivers/eth/eth.md)       | [porting.md](drivers/eth/porting.md)   | —                                                                                                                                                                                                     |
-| CAN   | [can.md](drivers/can/can.md)       | [porting.md](drivers/can/porting.md)   | —                                                                                                                                                                                                     |
+外扩芯片驱动（GPIO 扩展、ADC、DAC、PWM、SPI NOR Flash）由 [component-drivers](https://github.com/mrXena/component-drivers) 仓库按包提供，芯片属性、示例与串行总线通用行为见该仓库的 `README.md`。
+
+| 外设  | 使用文档                           | 移植文档（Backend）                    |
+|-------|------------------------------------|----------------------------------------|
+| GPIO  | [gpio.md](drivers/gpio/gpio.md)    | [porting.md](drivers/gpio/porting.md)  |
+| UART  | [uart.md](drivers/uart/uart.md)    | [porting.md](drivers/uart/porting.md)  |
+| I2C   | [i2c.md](drivers/i2c/i2c.md)       | [porting.md](drivers/i2c/porting.md)   |
+| SPI   | [spi.md](drivers/spi/spi.md)       | [porting.md](drivers/spi/porting.md)   |
+| ADC   | [adc.md](drivers/adc/adc.md)       | [porting.md](drivers/adc/porting.md)   |
+| DAC   | [dac.md](drivers/dac/dac.md)       | [porting.md](drivers/dac/porting.md)   |
+| DMA   | [dma.md](drivers/dma/dma.md)       | [porting.md](drivers/dma/porting.md)   |
+| TMR   | [tmr.md](drivers/tmr/tmr.md)       | [porting.md](drivers/tmr/porting.md)   |
+| PWM   | [pwm.md](drivers/pwm/pwm.md)       | [porting.md](drivers/pwm/porting.md)   |
+| WDT   | [wdt.md](drivers/wdt/wdt.md)       | [porting.md](drivers/wdt/porting.md)   |
+| RAM   | [ram.md](drivers/ram/ram.md)       | [porting.md](drivers/ram/porting.md)   |
+| FLASH | [flash.md](drivers/flash/flash.md) | [porting.md](drivers/flash/porting.md) |
+| ETH   | [eth.md](drivers/eth/eth.md)       | [porting.md](drivers/eth/porting.md)   |
+| CAN   | [can.md](drivers/can/can.md)       | [porting.md](drivers/can/porting.md)   |
 
 ---
 

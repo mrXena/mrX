@@ -7,7 +7,7 @@
 #     provided either in-tree under include/ or out-of-tree via MRX_INCLUDE_DIRS
 #     (do not rely on MRX_PORT_TARGET to supply mr_config.h).
 #   - Optional: 'mrX/mr_hardgen.h' (htc) and an
-#     installed platform port ('platform install', or set MRX_PLATFORM_DIR=""
+#     installed platform port ('package install', or set MRX_PLATFORM_DIR=""
 #     when supplying a custom platform port from the application).
 #   - Final executable (GNU ld): inject managed section rules into your linker
 #     script via 'python scripts sections -i <script>.lds' (not required
@@ -93,6 +93,7 @@ set(_mrx_source_dirs
     "${CMAKE_CURRENT_SOURCE_DIR}/libc"
     "${CMAKE_CURRENT_SOURCE_DIR}/drivers"
     "${CMAKE_CURRENT_SOURCE_DIR}/fs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/components"
 )
 if(NOT "${_mrx_platform_dir}" STREQUAL "")
     list(APPEND _mrx_source_dirs "${_mrx_platform_dir}")

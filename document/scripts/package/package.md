@@ -1,0 +1,120 @@
+# package 源码包管理
+
+```bash
+python scripts package install ./my-package --dry-run
+python scripts package install ./my-package
+python scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1
+python scripts package list
+python scripts package info win
+python scripts package status win
+python scripts package status --check
+python scripts package update win --ref main --dry-run
+python scripts package uninstall win
+```
+
+本地安装可传目录或 `package.toml`。Git 安装使用临时检出，`--ref` 支持标签、分支和完整
+commit ID，默认使用远端 HEAD。`--path` 指定仓库内的包目录。使用 `-o <目录>` 可将操作目标
+从 mrX 根目录切换到指定目录。安装、更新、同步和卸载均支持 `--dry-run`；预览 Git 包仍需拉取源码。
+
+`info` 接受包名、本地路径或 Git URL，可在安装前查看元数据、来源、依赖和文件数量。
+`list` 列出版本、互斥组、文件数量和状态。`status` 省略包名时检查全部已安装包，
+分别列出修改和缺失的文件；加 `--check` 时，存在差异会返回非零退出码。
+
+`update <包名>` 重新读取原来源、子目录和原 `ref`，本地目录会读取当前工作副本。
+跟踪分支时可获取新提交；固定版本时可传 `--ref` 切换版本。更新前检查新增目标、
+原文件及反向依赖，拒绝覆盖用户文件或丢弃本地修改。
+
+Git 操作需要系统安装 Git。脚本按提交浅拉取，显示解析、下载和检出进度，每条 Git 命令
+超时 120 秒，临时网络错误最多重试两次。加 `--cache` 可复用 `~/.cache/mrx/package/`
+下的 Git 对象，标签和分支仍会查询远端。缓存也可能包含私有仓库内容。
+
+## package.toml
+
+以 [crypto 组件](https://github.com/mrXena/component-crypto) 为例：
+
+```bash
+python scripts package install https://github.com/mrXena/component-crypto.git --ref v1.0.0
+python scripts kconfig
+```
+
+在 `Crypto: Cryptographic algorithms` 菜单中启用所需功能。外扩芯片驱动组件
+[`component-drivers`](https://github.com/mrXena/component-drivers) 在同一仓库内提供多个独立包，
+用 `--path` 选择具体芯片，例如：
+
+```bash
+python scripts package install https://github.com/mrXena/component-drivers.git --path gpio/pca9555 --ref v1.0.0
+```
+
+crypto 组件的清单如下：
+
+```toml
+[package]
+name = "crypto"
+version = "1.0.0"
+description = "Cryptographic algorithms for mrX"
+authors = ["MacRsh"]
+license = "Apache-2.0"
+repository = "https://github.com/mrXena/component-crypto"
+
+[files]
+"include" = "include/mrX/components/crypto"
+"src"     = "components/crypto"
+```
+
+- `[package]` 中 `name` 和 `version` 必填。名称支持字母、数字、点、逗号、下划线和连字符。
+- `[files]` 左侧相对于包目录，右侧相对于输出根目录。目录递归复制，单文件目标可用尾部
+  `/` 表示目录。通配符从首个通配路径段起保留相对结构。也可写成
+  `"src" = { to = "components/crypto", exclude = ["test/**"] }`，`exclude` 相对于该规则的源目录。
+- 可选 `[install]` 中设置 `exclusive = "platform"`，同一组只能安装一个包。
+- 可选 `[dependencies]` 支持 `display = "1.0.0"` 和
+  `network = { git = "https://example.org/network.git", ref = "v2", path = "net" }`。
+  仅声明版本时，依赖需已安装或在本次操作中提供来源。Git 依赖缺失时递归安装；
+  `ref` 支持标签、分支和完整提交，兼容旧的 `tag` 字段（只匹配标签）。可省略 `path`。
+  已安装的依赖缺文件时拒绝安装下游包，文件修改时显示警告。依赖冲突或循环时整批停止。
+  卸载依赖前先卸载使用它的包。
+- 新格式会检查未知配置表和字段。`[package]` 还可填写字符串 `repository`。
+
+## 工程清单 packages.toml
+
+```toml
+[packages]
+win = { git = "https://github.com/mrXena/platform-windows.git", ref = "v1.0.1" }
+# pca9555 = { git = "https://github.com/mrXena/component-drivers.git", path = "gpio/pca9555", ref = "v1.0.0" }
+# demo = { local = "../demo" }
+```
+
+```bash
+python scripts package sync --dry-run
+python scripts package sync
+python scripts package sync ./app/packages.toml -o ./mrX --cache
+```
+
+默认读取输出根目录下的 `packages.toml`，也可指定清单路径。`local` 相对清单目录解析。
+键名必须与包名一致，含点号或逗号的包名要加引号。同步安装缺失的包，更新清单列出的同来源包，
+保留未列出的包。切换来源需先显式卸载。需要精确复现时直接把 `ref` 写成完整提交 ID。
+
+## 文件管理
+
+仅安装可信来源，并检查其递归引用的 Git 依赖。安装拒绝覆盖已有文件，不备份源码。
+`.package/<包名>.json` 记录来源、版本、依赖、文件路径、SHA-256 和包管理器创建的目录。
+卸载只删除清单中的文件并清理已登记的空目录；若文件被修改或丢失，先执行 `status` 核对，
+确认可丢弃修改后再使用 `uninstall <包名> --force`。
+
+## 中断恢复
+
+写入前先在 `.package/pending/` 暂存新内容并校验。若操作中断，先解除文件占用或权限问题，
+再执行 `python scripts package recover`（使用与原命令相同的 `-o`）。尚未发布操作清单时
+清理暂存内容；已发布时继续完成这次操作。恢复会核对文件内容，遇到意外修改会停止。
+旧版的非空 `install.tmp` 无法证明文件归属，需手动核对；旧版遗留的 `lock/` 目录也需
+确认旧进程已退出后手动移除。新版写入锁随进程结束自动释放。
+
+## 旧版平台兼容
+
+旧版平台可直接传入 `install.toml`，使用其中的 `[platform]` 和 `[[platform.add]]`。
+输出位置由命令确定，忽略旧的 `[dir].dst`。旧 `.platform/` 状态不会自动导入或删除。
+
+```bash
+python scripts package install ./legacy-win/install.toml
+python scripts package status win
+python scripts package uninstall win
+```

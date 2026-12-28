@@ -42,7 +42,7 @@ int main(void) {
        `MR_INIT_EXPORT` 条目。若启用了 [入口（Entry）](entry.md)，Entry 仅自动执行
        `mr_kernel_init()`，应用需自行在 `main()` 中调用 `mr_user_init()`。
 - **级别与排序边界**：链接脚本将 `mr_initcall.*` 段按字典序收集，运行期从哨兵
-  `"0.end"` 遍历至 `"9.end"`。自定义级别字符串必须落在该区间内，推荐直接使用预定义宏。
+  `"00.end"` 遍历至 `"99.end"`。自定义级别字符串必须落在该区间内，推荐直接使用预定义宏。
 - **函数签名与错误处理**：导出函数原型固定为 `void (*)(void)`
   ，无参数也无返回值，同一函数不可重复导出（会引起符号重定义）。初始化失败无返回值上报通道，需自行记录状态或断言。
 - **单线程启动假设**：`mr_kernel_init()` 与 `mr_user_init()` 内部使用普通
@@ -53,8 +53,8 @@ int main(void) {
 | API / 宏                                         | 说明                                                             |
 |--------------------------------------------------|------------------------------------------------------------------|
 | `MR_INIT_EXPORT(_entry, _level)`                 | 导出初始化函数 `_entry` 到 `mr_initcall.<_level>` 段             |
-| `MR_INIT_LEVEL_IRQ` / `FS` / `DRIVER` / `MODULE` | 框架预定义级别，值依次为 `"1.0"`、`"1.1"`、`"1.2"`、`"1.3"`      |
-| `MR_INIT_LEVEL_USER(_level)`                     | 用户级初始化级别，展开为 `"8."_level`                            |
+| `MR_INIT_LEVEL_IRQ` / `FS` / `DRIVER` / `MODULE` | 框架预定义级别，值依次为 `"01.00"`、`"01.01"`、`"01.02"`、`"01.03"`  |
+| `MR_INIT_LEVEL_USER(_level)`                     | 用户级初始化级别，展开为 `"08."_level`                           |
 | `void mr_kernel_init(void)`                      | 执行硬编码的内核服务初始化序列（幂等）                           |
 | `void mr_user_init(void)`                        | 确保内核已初始化后，按顺序执行全部 `MR_INIT_EXPORT` 条目（幂等） |
 
@@ -67,11 +67,11 @@ mr_user_init()
   ├─ MR_ASSERT(start < end)                 /* 校验链接段哨兵边界 */
   ├─ mr_kernel_init()                       /* 先初始化核心内核服务 */
   └─ for addr in [__mr_initcall_start .. __mr_initcall_end]:
-       call->entry()                        /* 依次执行 "0.end" ~ "9.end" 间的条目 */
+       call->entry()                        /* 依次执行 "00.end" ~ "99.end" 间的条目 */
 ```
 
-- **哨兵机制**：`kernel/initcall.c` 自身导出了空函数 `start`（`"0.end"`）和 `end`（
-  `"9.end"`），其生成的符号 `__mr_initcall_start` 与 `__mr_initcall_end`
+- **哨兵机制**：`kernel/initcall.c` 自身导出了空函数 `start`（`"00.end"`）和 `end`（
+  `"99.end"`），其生成的符号 `__mr_initcall_start` 与 `__mr_initcall_end`
   即为遍历的起止边界，链接脚本（参见 `sections.toml` 中的
   `KEEP(*(SORT(mr_initcall.*)))`）负责按段名排序。
 - **非原子状态标记**：`__initcall_kstatus` 与 `__initcall_ustatus` 在进入实际初始化前即置为

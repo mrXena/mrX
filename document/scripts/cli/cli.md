@@ -18,7 +18,7 @@ CLI 将各构建与维护工具整合到同一入口下，所有子命令共用�
 |------------|-----------------------------------------------|----------------------------------------------|
 | `kconfig`  | 读取 Kconfig 与 `.config` 生成 `mr_config.h`  | [Kconfig 配置脚本](../kconfig/kconfig.md)    |
 | `htc`      | 编译 `.hts`/`.htsi` 硬件描述为 `mr_hardgen.h` | [HTC 硬件描述编译](../htc/htc.md)            |
-| `platform` | 安装、卸载或检查平台适配文件                  | [平台文件管理](../platform/platform.md)      |
+| `package`  | 安装、卸载或检查本地或 Git 源码包             | [源码包管理](../package/package.md)          |
 | `sections` | 向 GNU ld 链接脚本注入托管段规则              | [GNU ld 注册段处理](../sections/sections.md) |
 | `mdk`      | 增删、同步或重命名 Keil MDK 工程文件          | [Keil MDK 工程维护](../mdk/mdk.md)           |
 | `echo`     | 原样打印参数，最小插件示例                    | [echo 插件示例](../echo/echo.md)             |

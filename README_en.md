@@ -1,8 +1,8 @@
 # mrX
 
 <p align="left">
-  <a href="https://github.com/Mac-Rsh/mrX/stargazers"><img src="https://img.shields.io/github/stars/Mac-Rsh/mrX?style=flat-square&logo=github&label=GitHub%20Stars" alt="GitHub stars"></a>
-  <a href="https://github.com/Mac-Rsh/mrX/network/members"><img src="https://img.shields.io/github/forks/Mac-Rsh/mrX?style=flat-square&logo=github&label=GitHub%20Forks" alt="GitHub forks"></a>
+  <a href="https://github.com/mrXena/mrX/stargazers"><img src="https://img.shields.io/github/stars/mrXena/mrX?style=flat-square&logo=github&label=GitHub%20Stars" alt="GitHub stars"></a>
+  <a href="https://github.com/mrXena/mrX/network/members"><img src="https://img.shields.io/github/forks/mrXena/mrX?style=flat-square&logo=github&label=GitHub%20Forks" alt="GitHub forks"></a>
   <a href="https://gitee.com/MacRsh/mrX/stargazers"><img src="https://gitee.com/MacRsh/mrX/badge/star.svg?theme=dark" alt="Gitee stars"></a>
   <a href="https://gitee.com/MacRsh/mrX/members"><img src="https://gitee.com/MacRsh/mrX/badge/fork.svg?theme=dark" alt="Gitee forks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License"></a>
@@ -32,22 +32,23 @@ bare-metal and RTOS firmware.
   |  +---------------------------------------+-----------------------------+  |
   |  | Device Drivers (drivers/)             | File System (fs/)           |  |
   |  | GPIO/UART/I2C/SPI/ADC/DAC/DMA/TMR/PWM | VFS / RootFS / RamFS        |  |
-  |  | WDT/FLASH/ETH/CAN/RAM + Ext. Drivers  |                             |  |
+  |  | WDT/FLASH/ETH/CAN/RAM                 |                             |  |
   |  +---------------------------------------+-----------------------------+  |
   |  | Kernel Services (kernel/)             | C Library (libc/)           |  |
   |  | Object/Clock/Timer/Work/Wait/IRQ      | malloc / string             |  |
   |  | FIFO/Slab/Hashmap/Log/Printf/Initcall | sprintf / sscanf            |  |
   |  +---------------------------------------+-----------------------------+  |
   |  +---------------------------------------------------------------------+  |
-  |  | Platform Layer (platform/, installed from arch/ via platform cmd)   |  |
-  |  | Kernel ports mr_port_* (Tick/IRQ/Output/Assert/Cache) + Backends    |  |
+  |  | Platform Layer (platform/, installed via package install        )   |  |
+  |  | Kernel ports mr_port_* (Clock/IRQ/Output/Assert/Cache/Trace)        |  |
+  |  | + Driver backends                                                   |  |
   |  +---------------------------------------------------------------------+  |
   +-----------------------------------^-------------------------^-------------+
-                                      | platform install        | Pre-build
+                                      | package install         | Pre-build
   +-----------------------------------+------+  +---------------+-------------+
-  | Chip Port Repo (arch/)                   |  | Host CLI (python scripts)   |
+  | Platform Packages                        |  | Host CLI (python scripts)   |
   | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  |                                          |  | platform / sections / mdk   |
+  |                                          |  | package / sections / mdk    |
   +------------------------------------------+  +-----------------------------+
 ```
 
@@ -82,10 +83,10 @@ bare-metal and RTOS firmware.
 mrX/
 ├── kernel/         # Kernel services: object, clock, timer, work, wait, FIFO, slab, hashmap, log, etc.
 ├── libc/           # Standalone C library: malloc, string, sprintf, sscanf
-├── drivers/        # Device driver framework, standard peripherals, and external chip drivers
+├── drivers/        # Device driver framework and standard peripheral classes
 ├── fs/             # Virtual file system (VFS), RootFS, and RamFS
+├── components/     # Installed optional components and external chip driver sources
 ├── include/        # Public headers and subsystem Kconfig files
-├── arch/           # Installable platform port repository (not compiled directly)
 ├── platform/       # Active installed platform working copy (compiled into target)
 ├── scripts/        # Host-side Python CLI toolchain (Python 3.11+)
 ├── test/           # Unit test framework and subsystem test suites
@@ -98,15 +99,15 @@ mrX/
 
 ## Supported Platforms
 
-Platform ports live in `arch/` and are installed into `platform/` via
-`python scripts platform install`:
+Platform ports live in separate Git repositories and are installed into `platform/` via
+`python scripts package install`:
 
-| Platform             | Path                   | Description                                                                           | Docs                                             |
+| Platform             | Package                | Description                                                                           | Docs                                             |
 |:---------------------|:-----------------------|:--------------------------------------------------------------------------------------|:-------------------------------------------------|
-| **STM32 (Generic)**  | `arch/st/stm32`        | Based on HAL/Cube projects; auto-detects peripheral registers & cache at compile time | [STM32 Port](arch/st/stm32/README.md)            |
-| **WCH CH32**         | `arch/wch/ch32`        | Based on EVT SDK; covers CH32V00x / VM00X / V10x / V20x / V205 / V30x / V4x7          | [WCH CH32 Port](arch/wch/ch32/README.md)         |
-| **Xilinx Zynq-7000** | `arch/xilinx/zynq7000` | Classic Vitis Standalone BSP for CPU0, with GIC and on-chip peripherals               | [Zynq-7000 Port](arch/xilinx/zynq7000/README.md) |
-| **Windows (Host)**   | `arch/win`             | Host simulation and unit test execution                                               | [Windows Port](arch/win/README.md)               |
+| **STM32 (Generic)**  | `st,stm32`        | Based on HAL/Cube projects; auto-detects peripheral registers & cache at compile time | [STM32 Port](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)            |
+| **WCH CH32**         | `wch,ch32`        | Based on EVT SDK; covers CH32V00x / VM00X / V10x / V20x / V205 / V30x / V4x7          | [WCH CH32 Port](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)         |
+| **Xilinx Zynq-7000** | `xilinx,zynq7000` | Classic Vitis Standalone BSP for CPU0, with GIC and on-chip peripherals               | [Zynq-7000 Port](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) |
+| **Windows (Host)**   | `win`             | Host simulation and unit test execution                                               | [Windows Port](https://github.com/mrXena/platform-windows/blob/main/README.md)               |
 
 ## Quick Start
 
@@ -122,11 +123,10 @@ python -m pip install -r scripts/requirements.txt
 ### 2. Install a Target Platform
 
 You must install a platform before running Kconfig so platform-specific options
-appear in the menu (using STM32 as an example; substitute the corresponding
-`install.toml` for CH32 or Windows):
+appear in the menu (STM32 example below; see the links above for other platforms. Git is required):
 
 ```bash
-python scripts platform install -i arch/st/stm32/install.toml
+python scripts package install https://github.com/mrXena/platform-st.git --ref v1.0.0 --path stm32
 ```
 
 ### 3. Configure Features & Generate Headers
@@ -147,8 +147,8 @@ python scripts htc -i <board>.hts
   `mrX::mrx mrX::test` when building unit tests).
 - **Manual / IDE Integration**: Add `<mrX>/include` to your compiler include
   paths and recursively collect `.c` source files from `kernel/`, `libc/`,
-  `drivers/`, `fs/`, and `platform/` to link directly (**do not** include
-  `arch/` or `test/`, and **do not** archive them into a static library first,
+  `drivers/`, `fs/`, `components/`, and `platform/` to link directly (**do not** include
+  `test/`, and **do not** archive them into a static library first,
   or linker-section registrations will be stripped).
 - **GNU ld Linker Script** (not needed for Keil MDK / armlink):
 
@@ -186,7 +186,7 @@ arguments to launch an interactive shell):
 
 | Command                                             | Description                                                   |
 |:----------------------------------------------------|:--------------------------------------------------------------|
-| `python scripts platform install -i <install.toml>` | Install the specified platform port into `platform/`          |
+| `python scripts package install <source>`           | Install a local or Git source package                        |
 | `python scripts kconfig [--no-ui]`                  | Launch menuconfig or generate `mr_config.h` non-interactively |
 | `python scripts htc -i <board>.hts`                 | Compile `.hts` / `.htsi` into `mr_hardgen.h`                  |
 | `python scripts sections -i <link>.lds`             | Idempotently inject mrX registration sections into GNU ld     |
@@ -202,7 +202,7 @@ in Chinese):
 | Category             | Documents                                                                                                                                                                                                                             | Description                                                                    |
 |:---------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------|
 | **Overview & Setup** | [Usage Guide](document/usage.md) · [Documentation Index](document/README.md)                                                                                                                                                          | End-to-end integration, build troubleshooting, Keil MDK sync, full index       |
-| **Platform & Arch**  | [Platform Layer](document/platform/platform.md) · [ST Porting](document/arch/st/st.md) · [WCH Porting](document/arch/wch/wch.md)                                                                                                      | `platform install` spec, `mr_port_*` contracts, vendor conventions             |
+| **Platform & Arch**  | [Platform Layer](document/platform/platform.md) · [STM32 Port](https://github.com/mrXena/platform-st/blob/main/stm32/README.md) · [WCH CH32 Port](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md) · [Zynq-7000 Port](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) · [Windows Port](https://github.com/mrXena/platform-windows/blob/main/README.md) | `package install` spec, `mr_port_*` contracts, platform runtime notes         |
 | **Kernel & C Lib**   | [Kernel Services](document/kernel/README.md) · [C Library](document/libc/README.md) · [Malloc](document/libc/malloc.md) · [String](document/libc/string.md) · [Sprintf](document/libc/sprintf.md) · [Sscanf](document/libc/sscanf.md) | Object, Clock, Timer, Work, Wait, IRQ, Slab, FIFO, and standalone C library    |
 | **Drivers & FS**     | [Driver Framework](document/drivers/driver.md) · [Driver Examples](document/drivers/examples.md) · [Virtual File System](document/fs/fs.md)                                                                                           | Unified device model, 14 standard peripherals, external ICs, VFS/RootFS/RamFS  |
 | **Tools & Tests**    | [Host Scripts](document/scripts/README.md) · [Test Framework](document/test/test.md) · [Benchmarks](benchmark/README.md) · [Doc Style Guide](document/documentation.md)                                                               | `python scripts` CLI, unit tests, performance/size benchmarks, doc conventions |

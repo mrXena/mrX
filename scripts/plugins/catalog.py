@@ -16,7 +16,7 @@ _COMMAND_PLUGINS = {
     "echo": "plugins.commands",
     "kconfig": "plugins.kconfig",
     "htc": "plugins.htc",
-    "platform": "plugins.platform",
+    "package": "plugins.package",
     "sections": "plugins.sections",
     "mdk": "plugins.mdk",
 }

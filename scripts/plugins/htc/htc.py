@@ -84,7 +84,7 @@ class HTCCommand(Command):
         parser.add_argument(
             "--no-default-bindings",
             action="store_true",
-            help="Skip automatic loading of built-in drivers/ and arch/ bindings",
+            help="Skip automatic loading of drivers/, components/ and installed platform/ bindings",
         )
         parser.add_argument(
             "--require-binding",
@@ -114,7 +114,7 @@ class HTCCommand(Command):
 
         binding_dirs: list[Path] = []
         if not arguments.no_default_bindings:
-            for default_dir in ("drivers", "arch"):
+            for default_dir in ("drivers", "components", "platform"):
                 candidate = context.project_root / default_dir
                 if candidate.is_dir():
                     binding_dirs.append(candidate)

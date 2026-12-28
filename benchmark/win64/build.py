@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 
+from ci.dependencies import install_command
 from ci.run import (ROOT, TARGETS, compile_sources, export_default_ld_script,
                     link_binary, run_cmd)
 
@@ -18,7 +19,7 @@ def main(output: Path, cc: str, ld: str, jobs: int, suites: list[str]) -> None:
     obj = output / "obj"
     obj.mkdir()
     env = dict(os.environ)
-    run_cmd([sys.executable, "scripts", "platform", "install", "-i", target.platform_toml])
+    run_cmd(install_command("win"), timeout=420)
     config = output / ".config"
     shutil.copyfile(host / "win64.config", config)
     run_cmd([sys.executable, "scripts", "kconfig", "--no-ui", "-k", "Kconfig",

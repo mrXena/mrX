@@ -35,7 +35,7 @@ python ./scripts htc -i boards/demo.hts -B drivers_ext --require-binding --stric
 | `-o`, `--output`        | `./include/mrX/mr_hardgen.h` | 输出头文件路径，父目录不存在时自动创建                     |
 | `-I <目录>`             | 无                           | 附加包含搜索目录，可重复指定                               |
 | `-B`, `--bindings`      | 无                           | 附加绑定目录或 `*.binding.toml` 文件，可重复指定           |
-| `--no-default-bindings` | 关闭                         | 跳过自动加载内置 `drivers/` 与 `arch/` 下的绑定文件        |
+| `--no-default-bindings` | 关闭                         | 跳过自动加载内置 `drivers/` 与已安装的 `platform/` 下的绑定文件        |
 | `--require-binding`     | 关闭                         | 启用节点存在 `compatible` 但缺少对应绑定文件时报错         |
 | `--strict-bindings`     | 关闭                         | 命中绑定的节点出现未声明属性时报错（默认放行，仅提示拼写） |
 | `--no-cpp`              | 关闭                         | 跳过外部 C 预处理器，强制使用内置有限预处理器              |
@@ -109,7 +109,7 @@ HTC 支持参考 Zephyr DTS Bindings 设计的纯校验模式：驱动源码旁�
 文件声明该 `compatible` 所需的属性、类型、取值范围与引用目标约束。校验仅运行在语义检查阶段，
 不会修改 `mr_hardgen.h` 的生成内容（可选属性的默认值仍保留在 C 驱动代码中）。
 
-- **自动发现**：默认递归扫描项目下的 `drivers/` 与 `arch/` 目录；外部驱动/组件可通过可重复参数
+- **自动发现**：默认递归扫描项目下的 `drivers/`、已安装的 `components/` 与 `platform/` 目录；外部驱动/组件可通过可重复参数
   `-B <目录或文件>` 追加绑定路径，使用 `--no-default-bindings` 可关闭内置扫描。
 - **渐进兼容**：未编写绑定文件的 `compatible` 默认跳过（`--require-binding`
   要求启用的非根节点
@@ -127,7 +127,7 @@ HTC 支持参考 Zephyr DTS Bindings 设计的纯校验模式：驱动源码旁�
   时，
   `.hts` 中写 `cascade-num` 或 `cascade_num` 均可匹配）。
 
-示例（`drivers/adc/adc_ads1x15.binding.toml`）：
+示例（安装 `ads1x15` 包后的 `components/ads1x15/adc_ads1x15.binding.toml`）：
 
 ```toml
 compatible = ["adc_ads1x15", "adc,ads1x15"]

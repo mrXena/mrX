@@ -15,8 +15,8 @@ import kconfiglib
 
 from ci import run
 from ci.consumer import run as consumer_run
-from ci.platforms import compile as vendor_compile
-from ci.platforms.stm32 import compile as stm32_compile
+from ci.integration import vendor
+from ci.common.fixtures import package_root as platform_root
 
 
 class CIRunnerTests(unittest.TestCase):
@@ -35,6 +35,8 @@ class CIRunnerTests(unittest.TestCase):
                          '"/tmp/a\\"b\\\\c.o"')
 
     def test_platform_guard(self):
+        with patch.object(run, "ROOT", platform_root("win")):
+            self.assertTrue(run.platform_is_installed(run.TARGETS["win64"]))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with patch.object(run, "ROOT", root):
@@ -56,7 +58,7 @@ class CIRunnerTests(unittest.TestCase):
 
     def check_platform_cleanup(self, failure, cleanup_exit):
         def command(cmd, **kwargs):
-            if cmd[2:4] == ["platform", "uninstall"] and cleanup_exit:
+            if cmd[2:4] == ["package", "uninstall"] and cleanup_exit:
                 raise SystemExit(cleanup_exit)
             if len(cmd) == 1 and failure == "test":
                 raise SystemExit(2)
@@ -67,6 +69,7 @@ class CIRunnerTests(unittest.TestCase):
             stderr = StringIO()
             with (patch.object(run, "ROOT", Path(directory)),
                   patch.object(run, "prepare_toolchain_env", return_value=("gcc", None, {})),
+                  patch("ci.integration.host.prepare_tests", return_value="test.config"),
                   patch.object(run, "prepare_generated_files", return_value=(None, [])),
                   patch.object(run, "compile_sources", return_value=sources),
                   patch.object(run, "link_binary"),
@@ -79,8 +82,8 @@ class CIRunnerTests(unittest.TestCase):
                     self.assertEqual(raised.exception.code, exit_code)
                 else:
                     self.assertEqual(run.run_target(args), 1 if failure == "compile" else 0)
-                self.assertEqual(run_cmd.call_args_list[0].args[0][2:4], ["platform", "install"])
-                self.assertEqual(run_cmd.call_args.args[0][2:4], ["platform", "uninstall"])
+                self.assertEqual(run_cmd.call_args_list[0].args[0][2:4], ["package", "install"])
+                self.assertEqual(run_cmd.call_args.args[0][2:], ["package", "uninstall", "win"])
                 self.assertEqual("platform cleanup also failed" in stderr.getvalue(),
                                  bool(failure and cleanup_exit))
 
@@ -129,6 +132,7 @@ class CIRunnerTests(unittest.TestCase):
             args = run.parse_args(["--build-dir", directory, "--coverage", "--coverage-min-lines", "80"])
             with (patch.object(run, "ROOT", build_dir),
                   patch.object(run, "prepare_toolchain_env", return_value=("gcc", None, {"PATH": ""})),
+                  patch("ci.integration.host.prepare_tests", return_value="test.config"),
                   patch.object(run, "prepare_generated_files", return_value=(None, [])),
                   patch.object(run, "compile_sources", side_effect=compile_sources),
                   patch.object(run, "link_binary"),
@@ -137,7 +141,7 @@ class CIRunnerTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     run.run_target(args)
                 self.assertEqual(raised.exception.code, 2)
-                self.assertEqual(subprocess_run.call_args.args[0][2:4], ["platform", "uninstall"])
+                self.assertEqual(subprocess_run.call_args.args[0][2:4], ["package", "uninstall"])
 
     def test_stale_reports_removed_on_failed_coverage_build(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(run, "ROOT", Path(directory)):
@@ -168,6 +172,8 @@ class CIRunnerTests(unittest.TestCase):
         self.assertIn(f"compilation timed out: {src}", output)
 
     def test_vendor_compile_timeout_keeps_other_results(self):
+        stm32_compile = vendor.implementation("stm32")
+        vendor_compile = vendor.implementation("ch32")
         def command(cmd, **kwargs):
             if cmd[0] == "gcc":
                 self.assertEqual(kwargs["timeout"], 180)
@@ -197,26 +203,30 @@ class CIRunnerTests(unittest.TestCase):
                       patch.object(stm32_compile, "sdk_headers", return_value=[work, work]),
                       patch.object(vendor_compile, "ch32_setup",
                                    return_value=([], [], ("gpio/gpio",), ["CH32V00X"])),
-                      patch.object(implementation.subprocess, "run", side_effect=command),
+                      patch.object(subprocess, "run", side_effect=command),
                       redirect_stdout(output)):
                     if implementation is stm32_compile:
                         self.assertFalse(implementation.compile_platform("f103", "gcc", work, False))
                     else:
-                        self.assertFalse(implementation.compile_platform("gcc", "ch32v003", work, False))
+                        self.assertFalse(implementation.compile_platform("ch32v003", "gcc", work, False))
                 log = output.getvalue().replace("\\", "/")
                 self.assertIn("FAIL platform/port/clock.c", log)
                 self.assertIn("Compilation timed out after 180s", log)
                 self.assertIn("PASS platform/drivers/gpio/gpio.c", log)
 
     def test_sdk_revision_selection(self):
+        stm32_compile = vendor.implementation("stm32")
+        vendor_compile = vendor.implementation("ch32")
         for upstream in (False, True):
             with self.subTest(upstream=upstream):
                 with patch.object(vendor_compile, "checkout_headers") as checkout:
                     for target, (_, revision, *_) in vendor_compile.CH32.items():
                         vendor_compile.ch32_setup(Path("."), target, upstream)
                         self.assertEqual(checkout.call_args.args[2], "HEAD" if upstream else revision)
-                    vendor_compile.zynq_setup(Path("."), upstream)
-                    expected = "HEAD" if upstream else vendor_compile.ZYNQ_REVISION
+                zynq = vendor.implementation("zynq7000")
+                with patch.object(zynq, "checkout_headers") as checkout:
+                    zynq.zynq_setup(Path("."), upstream)
+                    expected = "HEAD" if upstream else zynq.ZYNQ_REVISION
                     self.assertEqual(checkout.call_args.args[2], expected)
 
                 with patch.object(stm32_compile, "sdk_headers", side_effect=RuntimeError("stop")) as sdk:
@@ -226,7 +236,7 @@ class CIRunnerTests(unittest.TestCase):
                         self.assertEqual(sdk.call_args.args[2], "HEAD" if upstream else revision)
 
     def test_stm32_i2c_compile_coverage(self) -> None:
-        """Ensure both I2C IP generations compile real driver instances."""
+        stm32_compile = vendor.implementation("stm32")
         with tempfile.TemporaryDirectory() as directory:
             for chip in ("f407", "h563", "h743"):
                 with self.subTest(chip=chip):
@@ -239,6 +249,8 @@ class CIRunnerTests(unittest.TestCase):
                     subprocess.run([
                         sys.executable, "-B", "scripts", "htc",
                         "--no-cpp", "--require-binding", "--strict-bindings",
+                        "--no-default-bindings", "--bindings", run.ROOT / "drivers",
+                        "--bindings", platform_root("stm32") / "platform",
                         "-i", stm32_compile.FIXTURES / f"{chip}.hts",
                         "-o", output,
                     ], cwd=run.ROOT, check=True, capture_output=True,
@@ -249,8 +261,9 @@ class CIRunnerTests(unittest.TestCase):
                         r"\s+[1-9]\d*\s*$")
 
     def test_vendor_platform_kconfig(self):
-        # Run the real configuration checks without installing a platform,
-        # fetching SDK headers, generating hardware headers, or compiling C.
+        stm32_compile = vendor.implementation("stm32")
+        vendor_compile = vendor.implementation("ch32")
+        # Use the pinned package Kconfig without fetching vendor SDKs or compiling C.
         real_run = subprocess.run
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -279,7 +292,7 @@ class CIRunnerTests(unittest.TestCase):
                     work.mkdir()
                     if target in stm32_compile.CHIPS:
                         implementation = stm32_compile
-                        arch = "st/stm32"
+                        package = "stm32"
                         template = work / f"stm32{target[:2]}xx_hal_conf_template.h"
                         template.write_text(
                             "#define USE_HAL_ETH_REGISTER_CALLBACKS 0U\n"
@@ -288,14 +301,14 @@ class CIRunnerTests(unittest.TestCase):
                             encoding="utf-8")
                         args = (target, "gcc", work, False)
                     else:
-                        implementation = vendor_compile
-                        arch = "wch/ch32" if target in vendor_compile.CH32 else "xilinx/zynq7000"
-                        args = ("gcc", target, work, False)
-                    shutil.copyfile(run.ROOT / "arch" / arch / "include/platform/Kconfig", platform)
+                        package = "ch32" if target in vendor_compile.CH32 else "zynq7000"
+                        implementation = vendor.implementation(package)
+                        args = (target, "gcc", work, False)
+                    shutil.copyfile(platform_root(package) / "include/mrX/platform/Kconfig", platform)
                     with (patch.object(implementation, "ROOT", root),
                           patch.object(stm32_compile, "sdk_headers", return_value=[work, work]),
-                          patch.object(vendor_compile, "checkout_headers", return_value=[]),
-                          patch.object(implementation.subprocess, "run", side_effect=command),
+                          patch.object(implementation, "checkout_headers", return_value=[], create=True),
+                          patch.object(subprocess, "run", side_effect=command),
                           redirect_stdout(StringIO())):
                         self.assertTrue(implementation.compile_platform(*args))
                     if target in ("f407", "h563", "h743"):
@@ -332,7 +345,7 @@ class CIRunnerTests(unittest.TestCase):
                     if host:
                         dest = root / "include/mrX/platform/Kconfig"
                         dest.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(run.ROOT / "arch/win/include/platform/Kconfig", dest)
+                        shutil.copyfile(platform_root("win") / "include/mrX/platform/Kconfig", dest)
                     kconfig = root / ("Kconfig" if host else "ci/baremetal/Kconfig")
                     preset = run.ROOT / "ci" / (rel_preset + ".config")
                     config = kconfiglib.Kconfig(str(kconfig), warn=False)

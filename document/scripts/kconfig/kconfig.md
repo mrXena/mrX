@@ -93,5 +93,5 @@ include guard，以及补充 `extern "C"` 保护。若输出内容与现有头�
 | `Config file not found`     | 先不带 `--no-ui` 运行一次并保存配置，或使用 `--defaults` / `-c`      |
 | `Requirement conflict ...`  | 多个外部模块对同一配置项要求互斥，检查对应的 `--requires` TOML 文件  |
 | `Module '...' requires ...` | 检查依赖项的父开关（`depends on`）、取值范围（`range`）或版本号      |
-| 平台相关配置项缺失          | 先执行 `platform install` 安装平台 Kconfig，再重新运行 `kconfig`     |
+| 平台相关配置项缺失          | 先执行 `package install` 安装平台 Kconfig，再重新运行 `kconfig`      |
 | 生成结果未体现新修改        | 确认在 `menuconfig` 中已保存退出，且 `-k`/`-c`/`-o` 指向同一套文件   |

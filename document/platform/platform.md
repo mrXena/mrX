@@ -8,7 +8,7 @@ MCU、SoC 或宿主环境的统一边界。
 | 功能宏   | `MR_USE_PLATFORM`（由已安装平台的 Kconfig 自动选中）                                 |
 | 头文件   | `<mrX/platform/mr_platform.h>`（安装后生成）、`<mrX/port/mr_port_*.h>`（内核侧契约） |
 | 依赖     | [时钟 Clock](../kernel/clock.md)、[初始化调用](../kernel/initcall.md)                |
-| 参考实现 | `mrX/arch/` 下各平台目录（安装后复制至 `mrX/platform/`）                             |
+| 参考实现 | [独立平台包](../README.md)（安装后复制至 `mrX/platform/`）                                   |
 
 ## 配置
 
@@ -26,11 +26,11 @@ MCU、SoC 或宿主环境的统一边界。
 CLI 安装目标平台，再重新运行 `kconfig` 生成 `mr_config.h`：
 
 ```bash
-python ./scripts platform install -i arch/win/install.toml
+python ./scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1
 python ./scripts kconfig
 ```
 
-将安装后的 `platform/` 源码纳入工程编译（不要直接收集 `arch/` 原始目录）。应用启动时只需调用
+将安装后的 `platform/` 源码纳入工程编译。应用启动时只需调用
 `mr_user_init()`，内核会自动完成 `mr_platform_init()` 并启动 tick 源：
 
 ```c
@@ -55,7 +55,7 @@ int main(void) {
 
 ### Windows 宿主平台说明
 
-仓库内置 `arch/win/` 作为宿主验证平台：普通 tick 线程基于高精度性能计数器推进并在调度延迟后补发；启用
+使用 `win` 包作为宿主验证平台（完整说明见 [Windows 平台适配](https://github.com/mrXena/platform-windows/blob/main/README.md)）：普通 tick 线程基于高精度性能计数器推进并在调度延迟后补发；启用
 `MR_USE_CLOCK_HIRES` 时以启动 UTC 时间为基准按性能计数器推进。在 Kconfig 的
 `Libc: Standard library` 中可将 `Atomic` 选为 `3RD`（`MR_USE_ATOMIC_3RD`，基于
 `__atomic` 内建函数），将 `Assertion` 选为 `STD`（`MR_USE_ASSERT_STD`）或 `INT`（
@@ -71,14 +71,14 @@ int main(void) {
 +-----------------v-----------------+
 | include/mrX/port/mr_port_*.h      |  内核侧接口契约（无实现）
 +-----------------+-----------------+
-                  | 经 platform install 安装并在链接期绑定
+                  | 经 package install 安装并在链接期绑定
 +-----------------v-----------------+
-| platform/ （来自 arch/<vendor>/） |  调用目标 SDK 或宿主 API
+| platform/ （来自独立平台包） |  调用目标 SDK 或宿主 API
 +-----------------------------------+
 ```
 
 - **单平台与安装边界**：同一输出目录同时只能安装一个平台，切换平台前必须先执行
-  `platform uninstall`。`platform/` 与 `.platform/` 状态目录不纳入 Git 管理。
+  `package uninstall <包名>`。`platform/` 与 `.package/` 状态目录不纳入 Git 管理。
 - **临界区嵌套语义**：`mr_port_irq_disable()` 返回的 `mask` 必须与
   `mr_port_irq_enable(mask)` 配对使用，实现必须支持嵌套并恢复进入前的状态，不得简化为无条件开中断。
 - **中断与并发安全**：`mr_port_clock_hires_tick()` 可能在多上下文并发读取，需避免计数撕裂；
@@ -107,24 +107,20 @@ int main(void) {
 若只需为已有平台补充单个外设驱动，请直接查看对应驱动目录的 `porting.md`
 。移植全新芯片或宿主环境的步骤如下：
 
-1. 创建 `mrX/arch/<vendor>/<target>/`，编写 `install.toml`、平台 `Kconfig` 与
+1. 创建平台包目录，编写 `package.toml`、平台 `Kconfig` 与
    `include/platform/mr_platform.h`：
 
 ```toml
-[platform]
+[package]
 name = "vendor,chip"
+version = "1.0.0"
 
-[dir]
-src = "."
-dst = "./../../.."
+[install]
+exclusive = "platform"
 
-[[platform.add]]
-src = "include/platform"
-dst = "include/mrX/platform"
-
-[[platform.add]]
-src = "platform"
-dst = "platform"
+[files]
+"include/platform" = "include/mrX/platform"
+"platform"         = "platform"
 ```
 
 2. 在 `platform/port/` 下实现 `clock.c`、`irq.c`、`output.c`、`assert.c`（以及可选的
@@ -135,8 +131,8 @@ dst = "platform"
 
 ### 验收要点
 
-- 使用 `platform install ... --dry-run` 与 `platform status` 验证安装路径，确保工程仅编译
-  `platform/` 而非 `arch/`。
+- 使用 `package install ... --dry-run` 与 `package status <包名>` 验证安装路径，确保工程仅编译
+  安装后的 `platform/`。
 - 验证 tick 速率与 `MR_CFG_TICK_PER_SECOND` 一致，且发生延迟时能正确补发。
 - 验证 `mr_port_irq_disable`/`enable` 嵌套调用不会提前打开中断。
 - 验证 `mr_port_output` 返回实际写入字节数，`mr_port_assert` 能输出诊断信息（非空实现）。

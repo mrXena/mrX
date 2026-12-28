@@ -24,7 +24,7 @@ from framework.registry import CommandRegistry
 from framework.runner import CommandRunner
 from plugins.kconfig.kconfig import KconfigCommand
 from plugins.mdk.mdk import MDKCommand
-from plugins.platform.platform import PlatformCommand
+from plugins.package.package import PackageCommand
 from plugins.sections.sections import SectionEntry, SectionsCommand
 
 
@@ -49,7 +49,7 @@ def _run_cmd(command, args: list[str], cwd: Path, *,
 
 
 class ToolsTests(unittest.TestCase):
-    """End-to-end tests for sections, platform, and mdk commands."""
+    """End-to-end tests for sections, package, and mdk commands."""
 
     def test_kconfig_uses_project_sources_and_preserves_unchanged_header(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -530,9 +530,6 @@ class ToolsTests(unittest.TestCase):
             source.mkdir(parents=True)
             (source / "driver.c").touch()
             (source.parent / "port.c").touch()
-            paths = PlatformCommand._resolve_glob_sources(root, "src/**/*")
-            self.assertEqual(sorted(path.as_posix() for _, path in paths),
-                             ["drivers/nested/driver.c", "drivers/port.c"])
             for destination in (".platform/manifest.json", "../outside.c", "a/b"):
                 with self.subTest(destination=destination):
                     (root / "install.toml").write_text(
@@ -540,50 +537,12 @@ class ToolsTests(unittest.TestCase):
                         '[[platform.add]]\nsrc = "src/drivers/port.c"\ndst = "a"\n'
                         '[[platform.add]]\nsrc = "src/drivers/nested/driver.c"\n'
                         f'dst = "{destination}"\n', encoding="utf-8")
-                    rc = _run_cmd(PlatformCommand(), [
-                        "install", "-i", "install.toml", "-o", "out",
+                    rc = _run_cmd(PackageCommand(), [
+                        "install", "install.toml", "-o", "out",
                     ], root, console=Console(StringIO(), StringIO()))
                     self.assertNotEqual(rc, 0)
                     self.assertFalse((root / "out").exists())
                     self.assertFalse((root / "outside.c").exists())
-
-    def test_platform_install_change_detect_and_uninstall(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            src_dir = root / "src"
-            dst_dir = root / "dst"
-            src_dir.mkdir()
-            dst_dir.mkdir()
-            (src_dir / "a.c").write_text("new-a", encoding="utf-8")
-            (dst_dir / "a.c").write_text("old-a", encoding="utf-8")
-            toml_path = root / "board.toml"
-            toml_path.write_text(
-                '[dir]\nsrc = "src"\ndst = "dst"\n\n'
-                '[platform]\nname = "demo"\n\n'
-                '[[platform.add]]\nsrc = "a.c"\ndst = "a.c"\n',
-                encoding="utf-8",
-            )
-
-            self.assertEqual(
-                _run_cmd(PlatformCommand(), ["install", "-i", str(toml_path)], root),
-                0,
-            )
-            self.assertEqual((dst_dir / "a.c").read_text(encoding="utf-8"), "new-a")
-
-            # Mutate installed file; uninstall without --force must fail
-            (dst_dir / "a.c").write_text("edited", encoding="utf-8")
-            self.assertNotEqual(
-                _run_cmd(PlatformCommand(), ["uninstall", "-i", str(toml_path)], root),
-                0,
-            )
-
-            # Uninstall with --force restores original file
-            self.assertEqual(
-                _run_cmd(PlatformCommand(),
-                         ["uninstall", "-i", str(toml_path), "--force"], root),
-                0,
-            )
-            self.assertEqual((dst_dir / "a.c").read_text(encoding="utf-8"), "old-a")
 
     def test_platform_output_override_and_uninstall_preview(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -595,27 +554,27 @@ class ToolsTests(unittest.TestCase):
                 '[[platform.add]]\nsrc = "port.c"\ndst = "platform/"\n',
                 encoding="utf-8")
             target = root / "build" / "platform" / "port.c"
-            install = ["install", "-i", "install.toml", "-o", "build"]
-            success = _run_cmd(PlatformCommand(), install + ["--dry-run"], root)
+            install = ["install", "install.toml", "-o", "build"]
+            success = _run_cmd(PackageCommand(), install + ["--dry-run"], root)
             self.assertEqual(success, 0)
             self.assertFalse((root / "build").exists())
-            self.assertEqual(_run_cmd(PlatformCommand(), install, root), 0)
+            self.assertEqual(_run_cmd(PackageCommand(), install, root), 0)
             self.assertEqual(target.read_text(encoding="utf-8"), "port\n")
             self.assertFalse((root / "default").exists())
             self.assertNotEqual(
-                _run_cmd(PlatformCommand(), install + ["--dry-run"], root), 0)
+                _run_cmd(PackageCommand(), install + ["--dry-run"], root), 0)
 
             target.write_text("edited\n", encoding="utf-8")
             stdout = StringIO()
             console = Console(stdout=stdout, stderr=StringIO(), color=False)
-            self.assertEqual(_run_cmd(PlatformCommand(), ["status", "-o", "build"],
+            self.assertEqual(_run_cmd(PackageCommand(), ["status", "demo", "-o", "build"],
                                       root, console=console), 0)
-            self.assertIn("build/platform/port.c", stdout.getvalue())
-            uninstall = ["uninstall", "-o", "build"]
+            self.assertIn("platform/port.c", stdout.getvalue())
+            uninstall = ["uninstall", "demo", "-o", "build"]
             self.assertNotEqual(
-                _run_cmd(PlatformCommand(), uninstall + ["--dry-run"], root), 0)
+                _run_cmd(PackageCommand(), uninstall + ["--dry-run"], root), 0)
             self.assertEqual(
-                _run_cmd(PlatformCommand(), uninstall + ["--force", "--dry-run"], root), 0)
+                _run_cmd(PackageCommand(), uninstall + ["--force", "--dry-run"], root), 0)
             self.assertEqual(target.read_text(encoding="utf-8"), "edited\n")
 
             target.unlink()
@@ -623,33 +582,9 @@ class ToolsTests(unittest.TestCase):
             unrelated = target / "keep.txt"
             unrelated.touch()
             self.assertNotEqual(
-                _run_cmd(PlatformCommand(), uninstall + ["--force"], root), 0)
+                _run_cmd(PackageCommand(), uninstall + ["--force"], root), 0)
             self.assertTrue(unrelated.is_file())
-            self.assertTrue((root / "build" / ".platform" / "manifest.json").is_file())
-
-    def test_platform_uninstall_checks_all_backups_before_restoring(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "install.toml").write_text(
-                '[platform]\nname = "demo"\n'
-                '[[platform.add]]\nsrc = "src"\ndst = "."\n',
-                encoding="utf-8")
-            (root / "src").mkdir()
-            (root / "out").mkdir()
-            for name in ("a.c", "b.c"):
-                (root / "src" / name).write_text("new", encoding="utf-8")
-                (root / "out" / name).write_text("old", encoding="utf-8")
-            self.assertEqual(_run_cmd(PlatformCommand(), [
-                "install", "-i", "install.toml", "-o", "out",
-            ], root), 0)
-            backup = root / "out" / ".platform" / "previous" / "files" / "b.c"
-            backup.write_text("corrupt", encoding="utf-8")
-
-            self.assertNotEqual(_run_cmd(PlatformCommand(), [
-                "uninstall", "-o", "out", "--force",
-            ], root), 0)
-            for name in ("a.c", "b.c"):
-                self.assertEqual((root / "out" / name).read_text(encoding="utf-8"), "new")
+            self.assertTrue((root / "build" / ".package" / "demo.json").is_file())
 
     def test_mdk_add_del_and_rename(self) -> None:
         uvprojx = (

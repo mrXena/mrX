@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from ci import toolchain
+from ci.common import toolchain
 from benchmark.report import samples, summary
 from benchmark.size import footprint
-from ci.build import add_jobs_argument
-from ci.install import cached_env
+from ci.common.build import add_jobs_argument
+from ci.common.install import cached_env
 from ci.run import TARGETS
-from ci.workspace import isolated_workspace, resolve_output_dir
+from ci.common.workspace import isolated_workspace, resolve_output_dir
 
 
 def build(output: Path, name: str, target: str, jobs: int, options: list[str]) -> dict:

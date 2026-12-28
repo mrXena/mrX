@@ -16,15 +16,14 @@ document/
 ├── documentation.md   # 本规范（维护者参考）
 ├── kernel/            # 内核基础服务（含目录入口 README.md）
 ├── libc/              # C 基础库（含目录入口 README.md）
-├── drivers/           # 设备驱动（含目录入口 README.md：<driver>.md + porting.md + 扩展芯片）
+├── drivers/           # 设备驱动（含目录入口 README.md：<driver>.md + porting.md）
 ├── fs/                # 文件系统（含目录入口 README.md：VFS、RamFS、RootFS）
 ├── platform/          # 平台移植层与端口契约（含目录入口 README.md）
-├── arch/              # 厂商级适配规范（含目录入口 README.md；芯片具体说明在 mrX/arch/<vendor>/<target>/README.md）
 ├── scripts/           # 主机端 CLI 工具（含目录入口 README.md）
 └── test/              # 测试框架（含目录入口 README.md）
 ```
 
-新增、重命名或删除文档后，需同步更新 [README.md](README.md)（及对应目录入口）中的索引链接。
+新增、重命名或删除文档后，需同步更新 [README.md](README.md)（及对应目录入口）中的索引链接。平台包与扩展芯片驱动的文档随各自仓库维护，不在 `document/` 下重复存放。
 
 ---
 
@@ -99,9 +98,9 @@ document/
 （非平凡模块在此补充架构图、数据结构、并发保护与关键源码路径）
 ```
 
-### 4.2 外设扩展芯片文档（如 `drivers/gpio/gpio_hc595.md`）
+### 4.2 外设扩展芯片章节（`component-drivers` 仓库 README 中的芯片小节）
 
-复用标准驱动 API 的扩展芯片，不重复介绍公共接口，按以下轻量结构编写：
+扩展芯片驱动文档随组件仓库维护，不再放在 `document/` 下。复用标准驱动 API 的扩展芯片，不重复介绍公共接口，按以下轻量结构编写：
 
 ```markdown
 # 芯片/扩展名（EnglishName）

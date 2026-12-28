@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from ci import install, scheduler, toolchain
+from ci.common import install, scheduler, toolchain
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -199,7 +199,7 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for file in ("scripts/requirements.txt", "ci/constraints.txt",
-                         "ci/toolchains.toml"):
+                         "ci/common/toolchains.toml"):
                 path = root / file
                 path.parent.mkdir(exist_ok=True, parents=True)
                 path.write_text("", encoding="utf-8")
@@ -220,7 +220,7 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for file in ("scripts/requirements.txt", "ci/constraints.txt",
-                         "ci/toolchains.toml"):
+                         "ci/common/toolchains.toml"):
                 path = root / file
                 path.parent.mkdir(exist_ok=True, parents=True)
                 path.write_text("", encoding="utf-8")

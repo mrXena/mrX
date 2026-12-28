@@ -1,7 +1,7 @@
 # mrX CI 说明
 
-本目录包含 mrX 的本地测试、交叉编译及芯片平台编译检查脚本与配置。GitHub Actions
-工作流定义在 [.github/workflows/ci.yml](../.github/workflows/ci.yml)。
+本目录提供框架测试、包集成检查和各子仓库共用的构建工具。各仓库可从自己的
+`ci/run.py` 启动测试。平台 SDK 参数、板级 HardTree 和组件用例由对应仓库维护。
 
 ## 目录结构
 
@@ -11,15 +11,19 @@ ci/
 ├── constraints.txt             # CI Python 依赖版本（包含覆盖率工具及传递依赖）
 ├── coveragerc                  # Python 覆盖率范围与门槛（scripts/ci >= 60%）
 ├── run.py                      # 统一 CI 入口及单目标构建执行器
-├── scheduler.py                # 本地 CI 矩阵、预检及调度
-├── build.py                    # 并发参数与厂商平台对象编译
-├── report.py                   # 简洁日志摘要与耗时格式
-├── display.py                  # 简洁的阶段及心跳输出
-├── toolchain.py                # 编译器发现、能力探测和独立进程环境
-├── toolchains.toml             # 自动安装规则及固定归档摘要
-├── install.py                  # 显式授权的缺失工具链与依赖安装
-├── sdk_cache.py                # 厂商 SDK 头文件缓存及网络重试
-├── workspace.py                # CI 私有源码快照与输出目录互斥保护
+├── dependencies.toml           # mrXena 平台、组件的固定提交和包路径
+├── dependencies.py             # CI、测试和基准共用的包来源与安装命令
+├── common/                     # 共用调度、工具链、工作区和构建工具
+│   ├── scheduler.py                # 本地 CI 矩阵、预检及调度
+│   ├── build.py                    # 并发参数与厂商平台对象编译
+│   ├── fixtures.py                 # 独立安装包与 HardTree 测试辅助函数
+│   ├── report.py                   # 简洁日志摘要与耗时格式
+│   ├── display.py                  # 简洁的阶段及心跳输出
+│   ├── toolchain.py                # 编译器发现、能力探测和独立进程环境
+│   ├── toolchains.toml             # 自动安装规则及固定归档摘要
+│   ├── install.py                  # 显式授权的缺失工具链与依赖安装
+│   ├── sdk_cache.py                # 厂商 SDK 头文件缓存及网络重试
+│   └── workspace.py                # CI 私有源码快照与输出目录互斥保护
 ├── baremetal/                  # 裸机交叉编译资源（无厂商 SDK）
 │   ├── Kconfig                 # 裸机 CI 专用 Kconfig（扩展 D/I-cache stub 选项）
 │   ├── baremetal.lds           # 裸机交叉编译链接脚本
@@ -37,44 +41,55 @@ ci/
 │   └── run.py                  # 在仓库外临时目录执行生成、配置、编译、链接与启动测试
 ├── win/                        # Windows 仿真与单元测试资源
 │   ├── main.c                  # Windows 测试入口（初始化 mr_user_init 并运行 MR_TEST）
-│   ├── sim_test.c              # Windows 仿真外设测试集（GPIO/UART/SPI 等）
 │   └── configs/
 │       ├── test.config         # Win64 全功能测试（内部 libc 实现）
 │       ├── win32.config        # Win32 全功能测试（内部 libc 实现）
 │       └── host_libc.config    # Win64 全功能测试（宿主机标准库 libc 回退实现）
-└── platforms/                  # 各芯片平台官方 SDK 编译检查（不链接固件）
-    ├── compile.py              # CH32 与 Zynq-7000 平台编译检查脚本
-    ├── ch32/                   # WCH CH32 HardTree 测试配置（ch32v003 / ch32v203 / ch32v307）
-    ├── stm32/                  # ST STM32 编译检查脚本、最小板级头文件及 HardTree 配置（f103 / f407 / h563 / h743）
-    └── zynq7000/               # Xilinx Zynq-7000 HardTree 测试配置（zed）
+└── integration/
+    ├── run.py                  # 单仓库测试入口，支持固定版本、本地源码和最新 main
+    ├── sources.py              # 解析测试资源并复用包缓存
+    ├── host.py                 # 在隔离工作区准备 Windows 和组件测试
+    └── vendor.py               # 加载对应平台仓库的交叉编译脚本
 ```
 
 ## GitHub Actions 流水线
 
-触发条件：
+| 工作流 | 触发 | 测试内容 |
+|---|---|---|
+| [CI](../.github/workflows/ci.yml) | PR、推送、手动 | actionlint、Python 测试、Windows、ARM/RV32 裸机、CMake 外部工程；PR 和手动额外运行 ASan + UBSan |
+| [Integration](../.github/workflows/integration.yml) | PR、推送、手动 | F407、CH32V003、ZedBoard CPU0 和 3 个 Windows 宿主任务（Windows 平台、驱动组件、加密组件）；PR 选 Win64，其他运行增加 Win32 |
+| [Nightly](../.github/workflows/nightly.yml) | 每日 00:00 UTC、手动 | 调用 Integration，显式检出框架 `develop`，逐仓解析 `main` 的实际 SHA，宿主任务运行 Win64 和 ASan + UBSan |
 
-- `push` / `pull_request` 到 `master`、`main`、`develop` 分支；新 push 自动取消同分支旧运行，新
-  PR 更新自动取消同 PR 旧运行。
-- `workflow_dispatch` 手动触发；默认使用固定 SDK 版本，勾选 `upstream_sdk` 可检查上游最新
-  SDK 兼容性。
-- `schedule` 每天 `00:00 UTC` 在默认分支运行全部 8 个厂商平台目标的上游 SDK
-  兼容性检查及 Win64 Sanitizer 检测。
+PR 和推送覆盖 `master`、`main`、`develop`。Python 语句覆盖率门槛为 60%，Win64
+默认和宿主 libc 两种配置的 C 行覆盖率门槛分别为 80%、83%。框架 CI 上传覆盖率报告
+和 Sanitizer 日志。芯片检查仅编译对象，不链接固件、不上板。
 
-| Job                 | 运行环境       | 触发时机                                           | 覆盖内容                                                                                                                             | 产物                                         |
-|---------------------|----------------|----------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------|
-| `scripts-test`      | `ubuntu-24.04` | push / PR / 手动                                   | actionlint 工作流检查、`scripts/tests` 单元测试；`scripts` 和 `ci` 的 Python 语句覆盖率 ≥ 60%（不含测试代码），结果写入 Step Summary | `python-coverage`（`coverage.xml`）          |
-| `win-sim-test`      | `windows-2025` | push / PR / 手动                                   | `win64`、`win64-host-libc`、`win32`（全量 `--werror`）；前两项 C 行覆盖率分别 ≥ 80% / 83% 并写入 Step Summary                        | `c-coverage-<name>`（HTML + `coverage.xml`） |
-| `win-sim-sanitize`  | `windows-2025` | PR / 定时 / 手动                                   | 使用 CLANG64 对 Win64 运行 ASan + UBSan 检测（`--sanitize`），检测失败时 job 标红                                                    | `win64-sanitizer-log`                        |
-| `baremetal-compile` | `ubuntu-24.04` | push / PR / 手动                                   | `arm-none-eabi`（单 job 依次编译 `test`/`minimal`/`extra`）与 `riscv32`（`test`）裸机交叉编译链接检查（全量 `--werror`）             | —                                            |
-| `stm32-compile`     | `ubuntu-24.04` | PR 检查 `f407`/`h563`；push/定时/手动检查全部 4 颗 | 使用官方 STM32Cube HAL/CMSIS 头文件编译 STM32 平台对象（`f103`/`f407`/`h563`/`h743`）                                                | —                                            |
-| `ch32-compile`      | `ubuntu-24.04` | PR 检查 `ch32v003`；push/定时/手动检查全部 3 颗    | 使用官方 WCH EVT 头文件编译 CH32 平台对象（`ch32v003`/`ch32v203`/`ch32v307`）                                                        | —                                            |
-| `zynq7000-compile`  | `ubuntu-24.04` | push / PR / 定时 / 手动                            | 使用官方 Xilinx embeddedsw BSP 头文件编译 ZedBoard CPU0 平台对象                                                                     | —                                            |
-| `cmake-consumer`    | `ubuntu-24.04` | push / PR / 手动                                   | 在仓库外临时目录消费 `mrX::mrx`，跑完 Kconfig/HTC/sections、CMake 配置、编译、链接与启动校验                                         | —                                            |
+### 跨仓库版本与发布顺序
 
-平台编译检查仅在临时目录暂存官方头文件并编译代表性驱动与 HardTree
-实例的对象文件，不进行固件链接或板上运行。PR、push 与默认手动运行使用脚本中固定的
-SDK 提交；定时任务与 `upstream_sdk` 则拉取官方仓库默认分支当次 `HEAD`（STM32 同步使用该
-Cube 提交引用的子模块版本），日志会记录实际 SDK 提交以便定位上游变动。
+1. 各子仓库的源码、`ci/` 和 `tests/` 随同一提交发布。厂商平台提供 `ci/<平台>/compile.py`，
+   Windows 提供 `tests/sim_test.c`，组件提供 `tests/*.c`，驱动组件还需提供 `tests/drivers.hts`。
+2. 在提交框架前，将 [dependencies.toml](dependencies.toml) 的六个 `ref` 更新为包含
+   测试资源的完整提交 SHA，并确保这些提交可从 GitHub 获取。
+3. 框架发布后，将 GitHub 组织变量 `MRX_CI_REF` 设置为框架提交 SHA，供子仓库复用；
+   未设置时检出 `develop`。定时任务从默认分支启动。厂商仓库检查官方最新 SDK，
+   主仓库 Nightly 固定 SDK。
+
+本地覆盖和最新分支检查会加载对应仓库的 Python 和 C 测试代码，请只使用可信来源。
+测试版本选择示例（在框架根目录执行）：
+
+```bash
+python ci/integration/run.py platform-st --job f407
+python ci/integration/run.py platform-wch --job ch32v003 --latest
+python ci/integration/run.py component-drivers --source ../component-drivers --job win64
+python ci/integration/run.py component-crypto --source ../component-crypto --job sha256-only
+```
+
+各仓库的完整矩阵：[STM32](https://github.com/mrXena/platform-st/tree/main/ci)、
+[CH32](https://github.com/mrXena/platform-wch/tree/main/ci)、
+[Zynq-7000](https://github.com/mrXena/platform-xilinx/tree/main/ci)、
+[Windows](https://github.com/mrXena/platform-windows/tree/main/ci)、
+[外扩驱动](https://github.com/mrXena/component-drivers/tree/main/ci)、
+[加密组件](https://github.com/mrXena/component-crypto/tree/main/ci)。
 
 CI 使用 [constraints.txt](constraints.txt) 固定 Python 包版本，外部 GitHub
 Actions 固定到完整提交 SHA；runner 固定 OS 系列，系统镜像和 apt/MSYS2 包版本会在日志中记录。
@@ -97,6 +112,9 @@ Windows 预设均运行 `can` 公共层测试和 `win_sim` 中的 CAN 仿真测�
 ## 本地运行指南
 
 所有命令均在仓库根目录执行。本地 CI 需要 Git（检出目录，不要求提交当前修改）。
+平台编译、Win64 基准和脚本集成测试使用 [dependencies.toml](dependencies.toml)
+固定的 Git 提交。首次运行需要访问 GitHub，后续可复用 `~/.cache/mrx/package/`
+中的对象。各平台分别安装到临时工作区，不改动当前工程的平台。
 Python 3.11+ 和 Git 是基础前提。无参数运行完整本地矩阵，默认只复用本机工具链：
 
 ```bash
@@ -110,6 +128,28 @@ python ci/run.py --plain
 python ci/run.py --job win64 --job f407
 python ci/run.py --install-missing
 ```
+
+### 多仓库联调
+
+`--platform NAME=DIR` 和 `--component NAME=DIR` 可重复指定。`NAME` 是仓库名去掉
+`platform-` 或 `component-` 后的部分，`DIR` 指向仓库根目录，相对路径从命令执行目录解析。
+目录名可以自定义。以下示例假设各仓库按 GitHub 名称并排检出：
+
+```bash
+python ci/run.py --job f407 --platform st=../platform-st
+python ci/run.py --target win64 --skip-scripts --platform windows=../platform-windows
+python ci/run.py --job scripts --component drivers=../component-drivers --component crypto=../component-crypto
+```
+
+平台可选 `windows`、`st`、`wch`、`xilinx`，组件可选 `drivers`、`crypto`。
+指定的仓库直接从工作目录安装，包含未提交修改；其余仓库仍使用固定 SHA。
+启动前校验该仓库所有包的清单和名称。参数只改变包来源，测试目标仍由 `--job`、
+`--target` 等参数决定。`--upstream-sdk` 只控制厂商 SDK 版本。
+
+`scripts` 任务会逐一验证配置中的包能否安装，并核对实际来源、提交和子目录。
+单独检查默认依赖可执行 `python -m unittest scripts.tests.test_ci_dependencies`。
+
+### 本地矩阵与日志
 
 默认矩阵共 18 个验证任务，覆盖 Python 单元测试（含 60% 覆盖率门槛）、Windows 三种配置、
 Sanitizer、ARM 三种配置、RV32、四种 STM32、三种 CH32、Zynq 和 CMake Consumer。
@@ -175,7 +215,7 @@ SHA256，再将完整头文件复制到独立 Job；缓存不保留 Git 对象�
   明确提示用户手动准备环境。包管理器验证仓库签名，具体版本取决于本机仓库；
   不自动升级整个 MSYS2 或操作系统。
 - WCH GCC12 的 x64 Linux 1.92 和 Windows 1.91 归档固定下载地址和 SHA256
-  （见 `ci/toolchains.toml`），安装到 `build/ci/toolchains/`。Windows 1.92
+  （见 `ci/common/toolchains.toml`），安装到 `build/ci/toolchains/`。Windows 1.92
   未提供可核对的摘要，故采用有摘要的 1.91；亦可通过 `MRX_CC_CH32` 指定其他
   经能力验证的版本。所有安装完成后重新验证，不将安装成功等同于测试通过。
   请不要在其他 CI 正在使用同一系统工具链时进行包管理器安装。
@@ -244,13 +284,13 @@ python ci/run.py --skip-scripts --target riscv32 --config ci/baremetal/configs/t
 
 ```bash
 # STM32（支持目标：f103 / f407 / h563 / h743）
-python ci/platforms/stm32/compile.py h563
+python ci/integration/vendor.py h563
 
 # CH32（支持目标：ch32v003 / ch32v203 / ch32v307）
-python ci/platforms/compile.py ch32v003
+python ci/integration/vendor.py ch32v003
 
 # Zynq-7000（支持目标：zed）
-python ci/platforms/compile.py zed
+python ci/integration/vendor.py zed
 ```
 
 在任一平台编译命令后追加 `--upstream-sdk`，即可在本地复现与每日定时任务相同的上游默认分支
@@ -275,6 +315,7 @@ python ci/consumer/run.py
 | 参数                                           | 说明                                                                                 |
 |------------------------------------------------|--------------------------------------------------------------------------------------|
 | `--target {arm-none-eabi,riscv32,win32,win64}` | 单目标配置（无参数则运行完整矩阵）                                                   |
+| `--platform NAME=DIR` / `--component NAME=DIR` | 使用本地仓库源码，可重复指定，见[多仓库联调](#多仓库联调)                            |
 | `--cc CC`                                      | 指定 C 编译器可执行文件路径                                                          |
 | `--config CONFIG`                              | 指定 Kconfig `.config` 预设路径                                                      |
 | `--build-dir BUILD_DIR`                        | 指定构建输出目录（默认在目标目录下自动创建唯一的 `job-*` 子目录）                    |
@@ -289,10 +330,10 @@ python ci/consumer/run.py
 | `--suite SUITE` / `--case SUITE NAME`          | 仅运行指定的单个 `MR_TEST` 套件或用例（仅 Windows 目标）                             |
 | `--test-timeout TEST_TIMEOUT`                  | C 测试运行超时秒数（默认 `600`）                                                     |
 
-### 平台编译脚本（`ci/platforms/compile.py`、`ci/platforms/stm32/compile.py`）
+### 平台编译脚本（`ci/integration/vendor.py`）
 
 | 参数             | 说明                                                                                                                  |
 |------------------|-----------------------------------------------------------------------------------------------------------------------|
-| 位置参数         | 目标芯片标识（`stm32/compile.py`：`f103`/`f407`/`h563`/`h743`；`compile.py`：`ch32v003`/`ch32v203`/`ch32v307`/`zed`） |
+| 位置参数         | 目标芯片标识（STM32：`f103`/`f407`/`h563`/`h743`；CH32 / Zynq：`ch32v003`/`ch32v203`/`ch32v307`/`zed`） |
 | `--cc CC`        | 指定交叉编译器可执行文件路径                                                                                          |
 | `--upstream-sdk` | 使用官方 SDK 仓库默认分支的最新 `HEAD` 进行编译检查                                                                   |

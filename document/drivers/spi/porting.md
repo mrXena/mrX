@@ -12,7 +12,7 @@
 | 同步 `transfer`、单消息异步 `stream` 与 Slave 帧队列         | —      | 负责    |
 | 硬件中断/DMA 处理与 `mr_spi_event_raise` 上报                | —      | 负责    |
 
-平台实现通常位于 `mrX/arch/<vendor>/<target>/platform/drivers/spi/`；树内 GPIO 软件 Master 参考 `drivers/spi/spi_gpio.c`（仅支持 `MR_SPI_ROLE_MASTER`、最高 500 kHz，无 stream/Slave/事件）。
+平台实现通常位于 `mrX/platform/drivers/spi/`；树内 GPIO 软件 Master 参考 `drivers/spi/spi_gpio.c`（仅支持 `MR_SPI_ROLE_MASTER`、最高 500 kHz，无 stream/Slave/事件）。
 
 ## 2. 操作表（ops）
 

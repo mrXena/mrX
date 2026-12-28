@@ -12,7 +12,7 @@
 | 总线错误恢复、超时与仲裁丢失处理                               | —      | 负责    |
 | 可选 Slave 收发缓冲及硬件事件上报                              | —      | 负责    |
 
-平台实现通常位于 `mrX/arch/<vendor>/<target>/platform/drivers/i2c/`；树内软件模拟 Master 参考 `drivers/i2c/i2c_gpio.c`。
+平台实现通常位于 `mrX/platform/drivers/i2c/`；树内软件模拟 Master 参考 `drivers/i2c/i2c_gpio.c`。
 
 ## 2. 操作表（ops）
 

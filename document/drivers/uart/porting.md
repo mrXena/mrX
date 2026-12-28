@@ -13,7 +13,7 @@
 | 可选 RX/TX stream（DMA/中断）与缓冲区管理   | —      | 负责    |
 | 硬件中断处理与 `event_control` 掩码门控     | —      | 负责    |
 
-平台代码通常放在 `mrX/arch/<vendor>/<target>/platform/drivers/uart/`。
+平台代码通常放在 `mrX/platform/drivers/uart/`。
 
 ## 2. 操作表（ops）
 

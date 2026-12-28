@@ -28,7 +28,7 @@ class TargetSpec:
     name: str
     default_cc: str
     default_config: str
-    platform_toml: str | None
+    platform_package: str | None
     baremetal: bool
     cflags: tuple[str, ...]
     ldflags: tuple[str, ...]
@@ -42,7 +42,7 @@ TARGETS: dict[str, TargetSpec] = {
         name="win64",
         default_cc="gcc",
         default_config="ci/win/configs/test.config",
-        platform_toml="arch/win/install.toml",
+        platform_package="win",
         baremetal=False,
         cflags=("-g", "-Wall", "-Wextra", "-Wno-unused-parameter"),
         ldflags=("-lws2_32",),
@@ -53,7 +53,7 @@ TARGETS: dict[str, TargetSpec] = {
         name="win32",
         default_cc="gcc",
         default_config="ci/win/configs/win32.config",
-        platform_toml="arch/win/install.toml",
+        platform_package="win",
         baremetal=False,
         cflags=("-g", "-Wall", "-Wextra", "-Wno-unused-parameter"),
         ldflags=("-lws2_32",),
@@ -64,7 +64,7 @@ TARGETS: dict[str, TargetSpec] = {
         name="arm-none-eabi",
         default_cc="arm-none-eabi-gcc",
         default_config="ci/baremetal/configs/test.config",
-        platform_toml=None,
+        platform_package=None,
         baremetal=True,
         cflags=("-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft", "-Os", "-g",
                 "-ffreestanding", "-ffunction-sections", "-fdata-sections",
@@ -80,7 +80,7 @@ TARGETS: dict[str, TargetSpec] = {
         name="riscv32",
         default_cc="riscv64-unknown-elf-gcc",
         default_config="ci/baremetal/configs/test.config",
-        platform_toml=None,
+        platform_package=None,
         baremetal=True,
         cflags=("-march=rv32imac", "-mabi=ilp32", "-Os", "-g",
                 "-ffreestanding", "-ffunction-sections", "-fdata-sections",
@@ -118,7 +118,7 @@ def run_cmd(cmd: list[str], env: dict[str, str] | None = None,
                 print(res.stdout, end="")
             if res.stderr:
                 print(res.stderr, end="", file=sys.stderr)
-        from ci.toolchain import exit_description
+        from ci.common.toolchain import exit_description
         print(f"[ci] ERROR: {cmd[0]} exited with "
               f"{exit_description(res.returncode)}", file=sys.stderr)
         raise SystemExit(res.returncode)
@@ -127,7 +127,7 @@ def run_cmd(cmd: list[str], env: dict[str, str] | None = None,
 
 def compiler_matches(machine: str, target: TargetSpec) -> bool:
     """Verify compiler target using the common toolchain policy."""
-    from ci.toolchain import compiler_matches as matches
+    from ci.common.toolchain import compiler_matches as matches
 
     return matches(machine, target.name)
 
@@ -138,7 +138,7 @@ def prepare_toolchain_env(cc_arg: str, target: TargetSpec,
                           pthread: bool = True) -> tuple[
     str, str | None, dict[str, str]]:
     """Locate and validate the compiler and its isolated environment."""
-    from ci.toolchain import ToolchainError, discover
+    from ci.common.toolchain import ToolchainError, discover
 
     try:
         toolchain = discover(
@@ -159,33 +159,35 @@ def platform_is_installed(target: TargetSpec) -> bool:
         for directory in roots for p in (ROOT / directory).rglob("*")
         if p.is_file() and p.name != ".gitkeep"
     }
-    state_dir = ROOT / ".platform"
-    if not installed and not state_dir.exists():
+    state = ROOT / ".package" / "win.json"
+    if not installed and not state.exists():
         return False
     if target.baremetal:
         raise SystemExit(
             "[ci] ERROR: bare-metal CI requires an uninstalled platform; "
             "use a clean checkout or uninstall it explicitly")
-    if state_dir.exists():
+    from ci.dependencies import REPOSITORIES, source_key
+    manifest = {}
+    if state.exists():
         try:
-            manifest = json.loads(
-                (state_dir / "manifest.json").read_text(encoding="utf-8"))
+            manifest = json.loads(state.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise SystemExit(
                 f"[ci] ERROR: invalid platform installation: {exc}") from exc
-        if manifest.get("name") != "win":
+        if not isinstance(manifest, dict) or manifest.get("name") != "win":
             raise SystemExit("[ci] ERROR: installed platform is not Windows")
-    source = ROOT / "arch" / "win"
-    expected = {}
-    for src_dir, dst_dir in (("platform", "platform"),
-                             ("include/platform", "include/mrX/platform")):
-        for path in (source / src_dir).rglob("*"):
-            if path.is_file() and path.name != ".gitkeep":
-                expected[
-                    f"{dst_dir}/{path.relative_to(source / src_dir).as_posix()}"] = path
-    if installed.keys() != expected.keys() or any(
-            installed[name].read_bytes() != path.read_bytes()
-            for name, path in expected.items()):
+    expected = manifest.get("files")
+    local = os.environ.get(source_key("platform-windows"))
+    if local:
+        matches = (manifest.get("source") == local and manifest.get("path") == "."
+                   and "commit" not in manifest)
+    else:
+        matches = manifest.get("commit") == REPOSITORIES["platform-windows"]["ref"]
+    if (not matches
+            or not installed or not isinstance(expected, dict)
+            or installed.keys() != expected.keys()
+            or any(hashlib.sha256(path.read_bytes()).hexdigest() != expected[name]
+                   for name, path in installed.items())):
         raise SystemExit(
             "[ci] ERROR: existing platform differs from the Windows CI platform; "
             "use a clean checkout or uninstall it explicitly")
@@ -266,7 +268,12 @@ def collect_sources(target: TargetSpec) -> list[Path]:
     if target.baremetal:
         srcs.append(ROOT / "ci" / "baremetal" / "stub.c")
     else:
-        srcs.append(ROOT / "ci" / "win" / "sim_test.c")
+        srcs.extend(sorted((ROOT / ".ci-tests").rglob("*.c")))
+        component = os.environ.get("MRX_CI_COMPONENT_TEST")
+        if component:
+            from ci.dependencies import REPOSITORIES
+            for name in REPOSITORIES[f"component-{component}"]["packages"]:
+                srcs.extend(sorted((ROOT / "components" / name).rglob("*.c")))
         srcs.append(ROOT / "ci" / "win" / "main.c")
 
     seen: set[Path] = set()
@@ -304,6 +311,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="mrX CI single-target test runner",
         epilog="No arguments run the full suite; use --all --help for suite options.")
+    from ci.dependencies import add_source_options
+    add_source_options(parser)
     parser.add_argument("--target", choices=sorted(TARGETS), default="win64",
                         help="Target profile (default: win64)")
     parser.add_argument("--cc", default=None,
@@ -546,11 +555,14 @@ def run_target(args: argparse.Namespace) -> int:
         print(
             f"\n=== [2/4] Prepare target '{target.name}' headers & linker script ===",
             flush=True)
-        if target.platform_toml and not platform_was_installed:
-            run_cmd([sys.executable, "scripts", "platform", "install",
-                     "-i", target.platform_toml], env=env)
+        if target.platform_package and not platform_was_installed:
+            from ci.dependencies import install_command
+            run_cmd(install_command(target.platform_package), timeout=420)
             installed_platform = True
 
+        if not target.baremetal:
+            from ci.integration.host import prepare_tests
+            config_rel = prepare_tests(ROOT, config_rel)
         lds_path = prepare_generated_files(target, config_rel, build_dir,
                                            gen_inc, ld_path, env)
 
@@ -611,11 +623,9 @@ def run_target(args: argparse.Namespace) -> int:
         succeeded = True
         return 0
     finally:
-        if installed_platform and (
-        not args.keep_platform) and target.platform_toml:
+        if installed_platform and not args.keep_platform and target.platform_package:
             try:
-                run_cmd([sys.executable, "scripts", "platform", "uninstall",
-                         "-i", target.platform_toml], env=env)
+                run_cmd([sys.executable, "scripts", "package", "uninstall", target.platform_package], env=env)
             except (SystemExit, OSError) as exc:
                 if succeeded:
                     raise
@@ -648,23 +658,25 @@ def _run_job(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Allocate isolated source and output directories for the job."""
-    from ci.workspace import (
+    from ci.common.workspace import (
         exclusive_output, invoke_job, isolated_workspace,
         resolve_output_dir, validate_output_contents,
     )
 
-    from ci.toolchain import suppress_windows_dialogs
-    from ci.scheduler import is_suite_command, main as run_suite
+    from ci.common.toolchain import suppress_windows_dialogs
+    from ci.common.scheduler import is_suite_command, main as run_suite
 
     suppress_windows_dialogs()
     argv = list(sys.argv[1:] if argv is None else argv)
     if is_suite_command(argv):
         return run_suite(ROOT, argv)
     args = parse_args(argv)
-    from ci.install import cached_env
-    from ci.toolchain import ToolchainError, requested_compiler
+    from ci.common.install import cached_env
+    from ci.common.toolchain import ToolchainError, requested_compiler
 
+    from ci.dependencies import source_environment
     env = cached_env(ROOT, dict(os.environ))
+    env.update(source_environment(args))
     if not args.only_scripts:
         try:
             cc = requested_compiler(

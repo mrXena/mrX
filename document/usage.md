@@ -17,7 +17,7 @@
 从配置到启动必须严格遵循以下顺序，后一步依赖前一步的产物或配置结果：
 
 ```text
-1. 安装平台 (platform install，可选)
+1. 安装平台 (package install，可选)
        │
        ▼
 2. 配置功能 (kconfig) ──────────▶ mrX/mr_config.h          [必须在 CMake configure 之前]
@@ -36,7 +36,7 @@
 
 各生成步骤的严格先后约束如下：
 
-1. **先装平台，再做 Kconfig**：若使用仓库内置平台（`arch/`），`platform install` 会将平台
+1. **先装平台，再做 Kconfig**：若使用独立平台包，`package install` 会将平台
    `Kconfig` 复制到 `include/mrX/platform/`；先安装才能在 Kconfig
    中看到并启用平台配置项。若外部工程自行提供平台端口，则跳过此步并在 CMake 中设置
    `MRX_PLATFORM_DIR=""`。
@@ -79,14 +79,14 @@
 
 mrX 的 tick、中断开关、控制台输出和硬件驱动后端由平台层提供。
 
-- **使用仓库内置平台**：按 [Platform 文档](platform/platform.md) 选择目标平台安装（文件落盘至
+- **使用独立平台包**：按 [Platform 文档](platform/platform.md) 选择目标平台安装（文件落盘至
   `<mrX>/platform/` 与 `<mrX>/include/mrX/platform/`）：
 
 ```bash
-python ./scripts platform install -i ./arch/<vendor>/<target>/install.toml
+python ./scripts package install https://github.com/mrXena/platform-st.git --ref v1.0.0 --path stm32
 ```
 
-- **由应用工程自备平台端口**：无需执行 `platform install`；使用 CMake 时将
+- **由应用工程自备平台端口**：无需执行 `package install`；使用 CMake 时将
   `MRX_PLATFORM_DIR` 设为空字符串 `""`，并通过应用源码或 `MRX_PORT_TARGET` 提供
   `<mrX/port/mr_port_*.h>` 与可选 `<mrX/platform/mr_platform.h>` 实现。
 
@@ -151,7 +151,7 @@ python <mrX>/scripts htc -i <board>.hts -o <gen_inc>/mrX/mr_hardgen.h
 
 | 目标        | 类型     | 源码范围                                                                                 | 接入说明                                                                                                             |
 |-------------|----------|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| `mrX::mrx`  | `OBJECT` | `kernel/`、`libc/`、`drivers/`、`fs/` 与可选 `MRX_PLATFORM_DIR`（不含 `arch/`、`test/`） | 核心框架目标；启用 `c_std_11` 并公开 `<mrX>/include`（及 `MRX_INCLUDE_DIRS`、`MRX_PORT_TARGET`）                     |
+| `mrX::mrx`  | `OBJECT` | `kernel/`、`libc/`、`drivers/`、`fs/`、`components/` 与可选 `MRX_PLATFORM_DIR`（不含 `test/`） | 核心框架目标；启用 `c_std_11` 并公开 `<mrX>/include`（及 `MRX_INCLUDE_DIRS`、`MRX_PORT_TARGET`）                     |
 | `mrX::test` | `OBJECT` | `test/` 下全部 `.c`                                                                      | 仅在 `MRX_BUILD_TESTS=ON` 时定义；还需在 `mr_config.h` 中开启 `MR_USE_TEST`，启用驱动测试时提供相应的 `mr_hardgen.h` |
 
 > [!IMPORTANT]
@@ -235,14 +235,15 @@ set_target_properties(my_app PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR
 <mrX>/libc/
 <mrX>/drivers/
 <mrX>/fs/
+<mrX>/components/  # 已安装的可选组件
 <mrX>/platform/    # 若使用应用侧自备端口，替换为应用侧端口源码
 ```
 
 **四个常见坑**：
 
 1. **必须递归收集**：`drivers/gpio/`、`fs/` 等子目录里才是主体代码，只加顶层目录会漏文件。
-2. **不要收集 `arch/`**：`arch/` 是适配源码仓库，真正参与编译的是安装后的
-   `platform/`，同时加入会导致符号重定义。
+2. **避免重复编译**：平台源码只收集安装后的
+   `platform/`，再次加入原始平台源码会导致符号重定义。
 3. **不要收集 `test/`**：除非要运行单元测试（见 [Test 文档](test/test.md)）。
 4. **不要先打成静态库（`.a`/`.lib`）再链接**
    ：initcall、驱动实例和测试用例依赖链接段注册；先归档会导致“只被段引用、未被显式调用”的目标文件被链接器丢弃。请以目标文件（
@@ -311,9 +312,9 @@ mr_user_init();
 | 链接 `mrX::test` 报未定义内核符号                                 | CMake `OBJECT` 库不传递 `.o`，测试目标必须同时链接 `mrX::mrx` 与 `mrX::test`                                                                                                    |
 | 编译报错 `#error "Compiler not supported"`                        | 确认未使用 MSVC，改用 GCC、Clang 或 Arm Compiler                                                                                                                                |
 | 编译报错找不到 `mrX/mr_hardgen.h`                                 | 开启 `MR_USE_DRIVER` 时需先运行 `htc`                                                                                                                                           |
-| 编译找不到 `mrX/port/mr_port_*.h` 或平台实现                      | 是否已执行 `platform install`，且工程收集了 `platform/`（或外部工程自备端口实现）                                                                                               |
+| 编译找不到 `mrX/port/mr_port_*.h` 或平台实现                      | 是否已执行 `package install`，且工程收集了 `platform/`（或外部工程自备端口实现）                                                                                                |
 | Initcall / 驱动未执行或报错                                       | 是否调用了 `mr_user_init()`；是否误把 mrX 打成了静态库；GNU ld 脚本是否运行了 `sections`                                                                                        |
-| 链接时报重复符号                                                  | 检查是否误将 `arch/` 和 `platform/` 同时加入了编译                                                                                                                              |
+| 链接时报重复符号                                                  | 检查是否误将 原始平台源码和 `platform/` 同时加入了编译                                                                                                                              |
 | 没有 `printf` 或日志输出                                          | 检查 `MR_USE_PRINTF` / `MR_USE_LOG`、日志级别过滤以及 `mr_port_output` 是否接通                                                                                                 |
 
 ---
@@ -324,7 +325,7 @@ mr_user_init();
 python ./scripts list                                   # 查看所有可用子命令
 python ./scripts help <command>                         # 查看某条命令的详细参数
 python ./scripts                                        # 不带参数进入交互式 Shell
-python ./scripts platform install -i <install.toml>     # 安装平台适配
+python ./scripts package install <source>         # 安装平台适配
 python ./scripts kconfig                                # 启动配置 UI
 python ./scripts kconfig --no-ui                        # 根据 .config 直接生成 mr_config.h
 python ./scripts htc -i board.hts                       # 编译硬件描述文件

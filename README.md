@@ -1,8 +1,8 @@
 # mrX
 
 <p align="left">
-  <a href="https://github.com/Mac-Rsh/mrX/stargazers"><img src="https://img.shields.io/github/stars/Mac-Rsh/mrX?style=flat-square&logo=github&label=GitHub%20Stars" alt="GitHub stars"></a>
-  <a href="https://github.com/Mac-Rsh/mrX/network/members"><img src="https://img.shields.io/github/forks/Mac-Rsh/mrX?style=flat-square&logo=github&label=GitHub%20Forks" alt="GitHub forks"></a>
+  <a href="https://github.com/mrXena/mrX/stargazers"><img src="https://img.shields.io/github/stars/mrXena/mrX?style=flat-square&logo=github&label=GitHub%20Stars" alt="GitHub stars"></a>
+  <a href="https://github.com/mrXena/mrX/network/members"><img src="https://img.shields.io/github/forks/mrXena/mrX?style=flat-square&logo=github&label=GitHub%20Forks" alt="GitHub forks"></a>
   <a href="https://gitee.com/MacRsh/mrX/stargazers"><img src="https://gitee.com/MacRsh/mrX/badge/star.svg?theme=dark" alt="Gitee stars"></a>
   <a href="https://gitee.com/MacRsh/mrX/members"><img src="https://gitee.com/MacRsh/mrX/badge/fork.svg?theme=dark" alt="Gitee forks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License"></a>
@@ -29,22 +29,23 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
   |  +---------------------------------------+-----------------------------+  |
   |  | Device Drivers (drivers/)             | File System (fs/)           |  |
   |  | GPIO/UART/I2C/SPI/ADC/DAC/DMA/TMR/PWM | VFS / RootFS / RamFS        |  |
-  |  | WDT/FLASH/ETH/CAN/RAM + Ext. Drivers  |                             |  |
+  |  | WDT/FLASH/ETH/CAN/RAM                 |                             |  |
   |  +---------------------------------------+-----------------------------+  |
   |  | Kernel Services (kernel/)             | C Library (libc/)           |  |
   |  | Object/Clock/Timer/Work/Wait/IRQ      | malloc / string             |  |
   |  | FIFO/Slab/Hashmap/Log/Printf/Initcall | sprintf / sscanf            |  |
   |  +---------------------------------------+-----------------------------+  |
   |  +---------------------------------------------------------------------+  |
-  |  | Platform Layer (platform/, installed from arch/ via platform cmd)   |  |
-  |  | Kernel ports mr_port_* (Tick/IRQ/Output/Assert/Cache) + Backends    |  |
+  |  | Platform Layer (platform/, installed via package install        )   |  |
+  |  | Kernel ports mr_port_* (Clock/IRQ/Output/Assert/Cache/Trace)        |  |
+  |  | + Driver backends                                                   |  |
   |  +---------------------------------------------------------------------+  |
   +-----------------------------------^-------------------------^-------------+
-                                      | platform install        | Pre-build
+                                      | package install         | Pre-build
   +-----------------------------------+------+  +---------------+-------------+
-  | Chip Port Repo (arch/)                   |  | Host CLI (python scripts)   |
+  | Platform Packages                        |  | Host CLI (python scripts)   |
   | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  |                                          |  | platform / sections / mdk   |
+  |                                          |  | package / sections / mdk    |
   +------------------------------------------+  +-----------------------------+
 ```
 
@@ -70,10 +71,10 @@ SDK 差异，为裸机与 RTOS 工程提供内核原语、独立 C 库、标准�
 mrX/
 ├── kernel/         # 内核服务：对象、时钟、软定时器、工作队列、等待队列、FIFO、Slab、哈希表、日志等
 ├── libc/           # 独立 C 库：内存分配、字符串、格式化输入输出
-├── drivers/        # 设备驱动框架、标准外设类与外扩芯片驱动
+├── drivers/        # 设备驱动框架与标准外设类
 ├── fs/             # 虚拟文件系统 VFS、RootFS 与 RamFS
+├── components/     # 已安装的可选组件与外扩芯片驱动源码
 ├── include/        # 公共头文件与各子系统 Kconfig
-├── arch/           # 可安装的平台适配仓库（不直接参与编译）
 ├── platform/       # 当前已安装平台的工作副本（参与编译）
 ├── scripts/        # 主机端 Python CLI 工具链（Python 3.11+）
 ├── test/           # 单元测试框架与各子系统测试用例
@@ -86,15 +87,15 @@ mrX/
 
 ## 已支持平台
 
-平台适配存放在 `arch/` 中，使用前通过 `python scripts platform install` 安装到
+平台适配由独立 Git 仓库发布，使用前通过 `python scripts package install` 安装到
 `platform/`：
 
-| 平台                 | 路径                   | 说明                                                                   | 文档                                                 |
+| 平台                 | 包名                   | 说明                                                                   | 文档                                                 |
 |:---------------------|:-----------------------|:-----------------------------------------------------------------------|:-----------------------------------------------------|
-| **STM32（通用）**    | `arch/st/stm32`        | 基于 HAL/Cube 工程，编译期自动探测不同系列外设寄存器与缓存差异         | [STM32 平台适配](arch/st/stm32/README.md)            |
-| **WCH CH32**         | `arch/wch/ch32`        | 基于 EVT SDK，覆盖 CH32V00x / VM00X / V10x / V20x / V205 / V30x / V4x7 | [WCH CH32 平台适配](arch/wch/ch32/README.md)         |
-| **Xilinx Zynq-7000** | `arch/xilinx/zynq7000` | 面向 CPU0 的 classic Vitis Standalone BSP，支持 GIC 与片上外设         | [Zynq-7000 平台适配](arch/xilinx/zynq7000/README.md) |
-| **Windows（宿主）**  | `arch/win`             | 用于主机端仿真开发与单元测试运行                                       | [Windows 平台适配](arch/win/README.md)               |
+| **STM32（通用）**    | `st,stm32`        | 基于 HAL/Cube 工程，编译期自动探测不同系列外设寄存器与缓存差异         | [STM32 平台适配](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)            |
+| **WCH CH32**         | `wch,ch32`        | 基于 EVT SDK，覆盖 CH32V00x / VM00X / V10x / V20x / V205 / V30x / V4x7 | [WCH CH32 平台适配](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)         |
+| **Xilinx Zynq-7000** | `xilinx,zynq7000` | 面向 CPU0 的 classic Vitis Standalone BSP，支持 GIC 与片上外设         | [Zynq-7000 平台适配](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) |
+| **Windows（宿主）**  | `win`             | 用于主机端仿真开发与单元测试运行                                       | [Windows 平台适配](https://github.com/mrXena/platform-windows/blob/main/README.md)               |
 
 ## 快速开始
 
@@ -108,11 +109,10 @@ python -m pip install -r scripts/requirements.txt
 
 ### 2. 安装目标平台
 
-必须在配置 Kconfig 之前安装平台，以便平台选项进入配置菜单（以下以 STM32 为例，CH32
-或 Windows 替换对应的 `install.toml` 即可）：
+必须在配置 Kconfig 之前安装平台，以便平台选项进入配置菜单（以下以 STM32 为例，其他平台的命令见上表文档；需安装 Git）：
 
 ```bash
-python scripts platform install -i arch/st/stm32/install.toml
+python scripts package install https://github.com/mrXena/platform-st.git --ref v1.0.0 --path stm32
 ```
 
 ### 3. 配置功能与生成头文件
@@ -131,8 +131,8 @@ python scripts htc -i <board>.hts
   `MRX_PORT_TARGET`、`MRX_PLATFORM_DIR`、`MRX_INCLUDE_DIRS`、`MRX_BUILD_TESTS`
   ，随后直接链接 `mrX::mrx`（跑单元测试时同时链接 `mrX::mrx mrX::test`）。
 - **手工 / IDE 接入**：将 `<mrX>/include` 加入头文件搜索路径，并递归收集
-  `kernel/`、`libc/`、`drivers/`、`fs/`、`platform/` 下的 `.c` 源文件直接参与链接（
-  **不要**收集 `arch/` 与 `test/`，也 **不要**先打成静态库，否则注册段会被链接器丢弃）。
+  `kernel/`、`libc/`、`drivers/`、`fs/`、`components/`、`platform/` 下的 `.c` 源文件直接参与链接（
+  **不要**收集 `test/`，也 **不要**先打成静态库，否则注册段会被链接器丢弃）。
 - **GNU ld 链接脚本处理**（Keil MDK / armlink 无需此步骤）：
 
 ```bash
@@ -167,7 +167,7 @@ Shell：
 
 | 命令                                                | 用途                                       |
 |:----------------------------------------------------|:-------------------------------------------|
-| `python scripts platform install -i <install.toml>` | 安装指定平台适配到 `platform/`             |
+| `python scripts package install <来源>`             | 从本地目录、描述文件或 Git 仓库安装源码包 |
 | `python scripts kconfig [--no-ui]`                  | 打开 menuconfig 或非交互生成 `mr_config.h` |
 | `python scripts htc -i <board>.hts`                 | 将 `.hts` / `.htsi` 编译为 `mr_hardgen.h`  |
 | `python scripts sections -i <link>.lds`             | 为 GNU ld 链接脚本幂等注入 mrX 注册段      |
@@ -182,7 +182,7 @@ Shell：
 | 分类                 | 文档                                                                                                                                                                                                                          | 说明                                                                 |
 |:---------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------|
 | **总览与接入**       | [框架使用指南](document/usage.md) · [文档总入口](document/README.md)                                                                                                                                                          | 从零接入工程、构建排查、Keil MDK 同步与全量文档索引                  |
-| **平台与芯片**       | [平台移植层](document/platform/platform.md) · [ST 适配](document/arch/st/st.md) · [WCH 适配](document/arch/wch/wch.md)                                                                                                        | `platform install` 规范、`mr_port_*` 端口契约与厂商分层约定          |
+| **平台与芯片**       | [平台移植层](document/platform/platform.md) · [STM32 平台适配](https://github.com/mrXena/platform-st/blob/main/stm32/README.md) · [WCH CH32 平台适配](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md) · [Zynq-7000 平台适配](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) · [Windows 平台适配](https://github.com/mrXena/platform-windows/blob/main/README.md) | `package install` 规范、`mr_port_*` 端口契约与各平台运行期说明 |
 | **内核与 C 库**      | [内核服务](document/kernel/README.md) · [C 基础库](document/libc/README.md) · [Malloc](document/libc/malloc.md) · [String](document/libc/string.md) · [Sprintf](document/libc/sprintf.md) · [Sscanf](document/libc/sscanf.md) | Object / Clock / Timer / Work / Wait / IRQ / Slab / FIFO 及独立 C 库 |
 | **驱动与文件系统**   | [设备驱动框架](document/drivers/driver.md) · [驱动组合示例](document/drivers/examples.md) · [虚拟文件系统](document/fs/fs.md)                                                                                                 | 统一设备模型、14 类标准外设、外扩芯片与 VFS / RootFS / RamFS              |
 | **工具、测试与规范** | [主机脚本](document/scripts/README.md) · [测试框架](document/test/test.md) · [性能基准](benchmark/README.md) · [文档规范](document/documentation.md)                                                                          | `python scripts` 各子命令、单元测试、性能/体积基准与文档维护约定          |

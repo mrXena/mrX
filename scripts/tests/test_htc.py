@@ -22,6 +22,7 @@ from plugins.htc.frontend.directives import DefineDirective, DirectiveParser
 from plugins.htc.frontend.lexer import Lexer
 from plugins.htc.frontend.parser import Parser
 from plugins.htc.semantic.builder import SemanticBuilder
+from ci.common.fixtures import BindingFixture, package_root
 
 
 class HTCTests(unittest.TestCase):
@@ -617,44 +618,8 @@ class HTCTests(unittest.TestCase):
         self.assertEqual(inline_defs["__MR_HT_N_P_p_E_1_I_0"], "{3, 4}")
 
 
-class HTCBindingTests(unittest.TestCase):
+class HTCBindingTests(BindingFixture, unittest.TestCase):
     """Tests for schema-driven `*.binding.toml` validation in HTC."""
-
-    def _compile(
-        self,
-        hts_source: str,
-        bindings: dict[str, str],
-        *,
-        require_binding: bool = False,
-        strict_bindings: bool = False,
-    ):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            bdir = root / "bindings"
-            bdir.mkdir()
-            for rel_name, content in bindings.items():
-                path = bdir / rel_name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(content, encoding="utf-8")
-            hts = root / "board.hts"
-            hts.write_text(hts_source, encoding="utf-8")
-            return HTCCompiler().compile(CompileOptions(
-                input_path=hts,
-                output_path=root / "mr_hardgen.h",
-                use_cpp=False,
-                binding_dirs=(bdir,),
-                require_binding=require_binding,
-                strict_bindings=strict_bindings,
-            ))
-
-    @staticmethod
-    def _load_repo_bindings(paths: tuple[str, ...]) -> dict[str, str]:
-        """Read repository bindings while preserving their relative paths."""
-        repo = Path(__file__).resolve().parents[2]
-        return {
-            path: (repo / path).read_text(encoding="utf-8")
-            for path in paths
-        }
 
     def test_binding_required_types_enum_range_and_disabled_skip(self) -> None:
         binding = """
@@ -1021,45 +986,10 @@ required = true
                                 else "missing required property 'reg'")
                     self.assertIn(expected, result.diagnostics.format_all())
 
-    def test_pca9685_binding_matches_driver_limits(self) -> None:
-        bindings = self._load_repo_bindings((
-            "drivers/pwm/pwm_pca9685.binding.toml",
-            "drivers/pwm/pwm-controller.binding.toml",
-            "arch/win/platform/drivers/i2c/i2c.binding.toml",
-        ))
-        for addr, oscillator, ok in (
-            (0x3f, None, False), (0x40, None, True), (0x6f, None, True),
-            (0x70, None, False), (0x71, None, True), (0x77, None, True),
-            (0x78, None, False), (0x7f, None, False),
-            (0x40, 999999, False), (0x40, 1000000, True),
-            (0x40, 50000000, True), (0x40, 50000001, False),
-        ):
-            with self.subTest(addr=addr, oscillator=oscillator):
-                extra = (f"oscillator-hz = <{oscillator}>;"
-                         if oscillator is not None else "")
-                hts = f"""
-/dts-v1/;
-/ {{
-    i2c0: i2c0 {{
-        compatible = "win,i2c";
-    }};
-    pwm0 {{
-        compatible = "pwm,pca9685";
-        i2c = <&i2c0>;
-        addr = <{addr}>;
-        {extra}
-    }};
-}};
-"""
-                result = self._compile(
-                    hts, bindings, require_binding=True, strict_bindings=True)
-                self.assertEqual(result.ok, ok,
-                                 result.diagnostics.format_all())
-
     def test_strict_standard_controller_properties(self) -> None:
         bindings = self._load_repo_bindings((
             "drivers/gpio/gpio-controller.binding.toml",
-            "arch/win/platform/drivers/gpio/gpio.binding.toml",
+            "platform/drivers/gpio/gpio.binding.toml",
             "drivers/pwm/pwm-controller.binding.toml",
             "drivers/dma/dma-controller.binding.toml",
             "drivers/interrupt-controller.binding.toml",
@@ -1094,62 +1024,6 @@ required = true
                 result = self._compile(hts, bindings, strict_bindings=True)
                 self.assertEqual(result.ok, ok,
                                  result.diagnostics.format_all())
-
-    def test_mcp23x17_binding_bus_specific_address(self) -> None:
-        bindings = self._load_repo_bindings((
-            "drivers/gpio/gpio_mcp23x17.binding.toml",
-            "drivers/gpio/gpio-controller.binding.toml",
-            "arch/win/platform/drivers/i2c/i2c.binding.toml",
-            "arch/win/platform/drivers/spi/spi.binding.toml",
-        ))
-        for bus, addresses in (
-            ("spi = <&spi0 0>;", ((0, True), (7, True), (8, False),
-                                  (0x20, False), (0x27, False))),
-            ("i2c = <&i2c0>;", ((0, False), (7, False), (0x1f, False),
-                                (0x20, True), (0x27, True), (0x28, False))),
-            ("", ((0, False),)),
-            ("i2c = <&i2c0>; spi = <&spi0 0>;", ((0, False),)),
-        ):
-            for addr, ok in addresses:
-                with self.subTest(bus=bus, addr=addr):
-                    hts = f"""
-/dts-v1/;
-/ {{
-    i2c0: i2c0 {{
-        compatible = "win,i2c";
-    }};
-    spi0: spi0 {{
-        compatible = "win,spi";
-    }};
-    exp0 {{
-        compatible = "gpio,mcp23x17";
-        {bus}
-        addr = <{addr}>;
-    }};
-}};
-"""
-                    result = self._compile(
-                        hts, bindings, require_binding=True,
-                        strict_bindings=True)
-                    self.assertEqual(result.ok, ok,
-                                     result.diagnostics.format_all())
-
-        missing_addr_hts = """
-/dts-v1/;
-/ {
-    spi0: spi0 {
-        compatible = "win,spi";
-    };
-    exp0 {
-        compatible = "gpio,mcp23x17";
-        spi = <&spi0 0>;
-    };
-};
-"""
-        result = self._compile(missing_addr_hts, bindings)
-        self.assertFalse(result.ok)
-        self.assertIn("missing required property 'addr'",
-                      result.diagnostics.format_all())
 
     def test_binding_conditional_ranges(self) -> None:
         base = """
@@ -1269,23 +1143,15 @@ max = 4
         self.assertFalse(res_req.ok)
         self.assertIn("no binding found", res_req.diagnostics.format_all())
 
-    def test_cli_default_and_external_bindings_on_all_platform_boards(self) -> None:
+    def test_cli_package_bindings_on_all_platform_boards(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
-        boards = [
-            repo_root / "ci" / "platforms" / "stm32" / "f103.hts",
-            repo_root / "ci" / "platforms" / "stm32" / "f407.hts",
-            repo_root / "ci" / "platforms" / "stm32" / "h563.hts",
-            repo_root / "ci" / "platforms" / "stm32" / "h743.hts",
-            repo_root / "ci" / "platforms" / "ch32" / "ch32v003.hts",
-            repo_root / "ci" / "platforms" / "ch32" / "ch32v203.hts",
-            repo_root / "ci" / "platforms" / "ch32" / "ch32v307.hts",
-            repo_root / "ci" / "platforms" / "zynq7000" / "zed.hts",
-        ]
+        from ci.integration.vendor import BOARDS, implementation
+        boards = [implementation(package).FIXTURES / f"{target}.hts"
+                  for target, package in BOARDS.items()]
         with tempfile.TemporaryDirectory() as tmp:
             out_path = Path(tmp) / "mr_hardgen.h"
             for hts_path in boards:
-                if not hts_path.is_file():
-                    continue
+                self.assertTrue(hts_path.is_file(), str(hts_path))
                 completed = subprocess.run(
                     [
                         sys.executable,
@@ -1295,6 +1161,11 @@ max = 4
                         str(hts_path),
                         "-o",
                         str(out_path),
+                        "--no-default-bindings",
+                        "--bindings",
+                        str(repo_root / "drivers"),
+                        "--bindings",
+                        str(package_root(hts_path.parent.name) / "platform"),
                         "--no-cpp",
                         "--require-binding",
                         "--strict-bindings",
@@ -1317,7 +1188,13 @@ max = 4
         repo_root = Path(__file__).resolve().parents[2]
         diagnostics = Diagnostics()
         registry = BindingRegistry(diagnostics)
-        registry.load_directories([repo_root / "drivers", repo_root / "arch"])
+        roots = [repo_root / "drivers"]
+        from ci.dependencies import REPOSITORIES
+        roots.extend(package_root(name) / "components"
+                     for name in REPOSITORIES["component-drivers"]["packages"])
+        roots.extend(package_root(name) / "platform"
+                     for name in ("win", "stm32", "ch32", "zynq7000"))
+        registry.load_directories(roots)
         self.assertFalse(diagnostics.has_errors(), diagnostics.format_all())
 
         bound_norms = {
@@ -1325,14 +1202,14 @@ max = 4
             for compat, _ in registry._by_key
         }
         missing: list[str] = []
-        for root_name in ("drivers", "arch"):
-            for path in sorted((repo_root / root_name).rglob("*.c")):
+        for root in roots:
+            for path in sorted(root.rglob("*.c")):
                 match = re.search(
                     r"#define\s+MR_HT_COMPAT\s+(\w+)",
                     path.read_text(encoding="utf-8", errors="ignore"),
                 )
                 if match and match.group(1) not in bound_norms:
-                    missing.append(f"{path.relative_to(repo_root)}: {match.group(1)}")
+                    missing.append(f"{path}: {match.group(1)}")
         self.assertEqual(missing, [], f"Drivers missing bindings: {missing}")
 
     def test_binding_bytes_accepts_legacy_inline_byte_array(self) -> None:

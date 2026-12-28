@@ -1,0 +1,62 @@
+"""Shared package sources for CI jobs, integration fixtures and benchmarks."""
+
+import argparse
+import os
+from pathlib import Path
+import sys
+import tomllib
+
+
+with Path(__file__).with_suffix(".toml").open("rb") as stream:
+    REPOSITORIES = tomllib.load(stream)
+
+
+def source_key(repo: str) -> str:
+    return "MRX_CI_SOURCE_" + repo.upper().replace("-", "_")
+
+
+def add_source_options(parser: argparse.ArgumentParser) -> None:
+    for kind in ("platform", "component"):
+        parser.add_argument(f"--{kind}", action="append", default=[], metavar="NAME=DIR",
+                            help=f"Use a local mrXena/{kind}-NAME checkout (repeatable)")
+
+
+def source_environment(args: argparse.Namespace) -> dict[str, str]:
+    """Resolve before changing directories; pass only absolute paths to children."""
+    sources = {}
+    for kind in ("platform", "component"):
+        for item in getattr(args, kind):
+            name, _, directory = item.partition("=")
+            repo = f"{kind}-{name}"
+            key = source_key(repo)
+            if repo not in REPOSITORIES or not directory.strip() or key in sources:
+                raise SystemExit(f"[ci] ERROR: invalid or duplicate --{kind} {item}")
+            root = Path(directory).expanduser().resolve()
+            for package, subdir in REPOSITORIES[repo]["packages"].items():
+                manifest = root / subdir / "package.toml"
+                try:
+                    with manifest.open("rb") as stream:
+                        actual = tomllib.load(stream)["package"]["name"]
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    raise SystemExit(f"[ci] ERROR: {manifest}: {exc}") from None
+                if actual != package:
+                    raise SystemExit(f"[ci] ERROR: expected {package} in {manifest}, got {actual}")
+            sources[key] = str(root)
+    return sources
+
+
+def install_command(name: str) -> list[str]:
+    """Local installs read the working tree, including uncommitted changes."""
+    for repo, spec in REPOSITORIES.items():
+        for package, subdir in spec["packages"].items():
+            if name != package.rsplit(",", 1)[-1]:
+                continue
+            local = os.environ.get(source_key(repo))
+            command = [sys.executable, "scripts", "package", "install",
+                       local or f"https://github.com/mrXena/{repo}.git"]
+            if not local:
+                command.extend(["--ref", spec["ref"], "--cache"])
+            if subdir != ".":
+                command.extend(["--path", subdir])
+            return command
+    raise KeyError(name)

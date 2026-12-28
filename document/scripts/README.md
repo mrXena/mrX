@@ -21,7 +21,7 @@ python -m pip install -r ./scripts/requirements.txt
 |------------|----------------------------------------|---------------------------------------------|-------------------------------------|
 | `kconfig`  | `scripts/plugins/kconfig/kconfig.py`   | 读取 Kconfig / `.config` 生成 `mr_config.h` | [kconfig.md](kconfig/kconfig.md)    |
 | `htc`      | `scripts/plugins/htc/htc.py`           | 将 `.hts` / `.htsi` 编译为 `mr_hardgen.h`   | [htc.md](htc/htc.md)                |
-| `platform` | `scripts/plugins/platform/platform.py` | 安装、查看和卸载平台适配文件                | [platform.md](platform/platform.md) |
+| `package`  | `scripts/plugins/package/package.py`   | 安装、查看和卸载本地或 Git 源码包           | [package.md](package/package.md)    |
 | `sections` | `scripts/plugins/sections/sections.py` | 向 GNU ld 链接脚本注入注册段规则            | [sections.md](sections/sections.md) |
 | `mdk`      | `scripts/plugins/mdk/mdk.py`           | 同步或重命名 Keil MDK 工程文件              | [mdk.md](mdk/mdk.md)                |
 | `echo`     | `scripts/plugins/commands/echo.py`     | 参数回显（最小插件开发示例）                | [echo.md](echo/echo.md)             |
@@ -31,7 +31,7 @@ python -m pip install -r ./scripts/requirements.txt
 
 ## 常见使用顺序
 
-1. **安装平台**：`python ./scripts platform install ...`
+1. **安装平台**：`python ./scripts package install https://github.com/mrXena/platform-windows.git --ref v1.0.1`
 2. **生成配置**：`python ./scripts kconfig`
 3. **编译硬件描述**（可选）：`python ./scripts htc -i board.hts`
 4. **处理链接脚本**（GNU ld）：`python ./scripts sections -i link.lds`

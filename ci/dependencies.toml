@@ -1,0 +1,36 @@
+# Each repository is pinned once. Package names map to manifest directories.
+[platform-windows]
+ref = "5fc9c0ef727d1fdae515b5a945668c4b4a73ef67"
+packages = { win = "." }
+
+[platform-st]
+ref = "19826940204c549c5786a519d88b2a43ad69254a"
+packages = { "st,stm32" = "stm32" }
+
+[platform-wch]
+ref = "437b4bf2892f5cab8c85f0cab86aaf8590486437"
+packages = { "wch,ch32" = "ch32" }
+
+[platform-xilinx]
+ref = "83755d321b50896bdf14172dccdddf64a1ead39f"
+packages = { "xilinx,zynq7000" = "zynq7000" }
+
+[component-crypto]
+ref = "d41ef715b4fda35b594346a7c7d10db31b29b0f8"
+packages = { crypto = "." }
+
+[component-drivers]
+ref = "c3b0e0f0ca17c5a5aa0d2e79ad3a9ccdce3d4618"
+
+[component-drivers.packages]
+ads1x15 = "adc/ads1x15"
+mcp3008 = "adc/mcp3008"
+mcp4725 = "dac/mcp4725"
+mcp4922 = "dac/mcp4922"
+spi-nor = "flash/spi-nor"
+hc165 = "gpio/hc165"
+hc595 = "gpio/hc595"
+mcp23x17 = "gpio/mcp23x17"
+pca9555 = "gpio/pca9555"
+pcf8574 = "gpio/pcf8574"
+pca9685 = "pwm/pca9685"

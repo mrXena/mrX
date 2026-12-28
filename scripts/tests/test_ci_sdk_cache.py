@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ci import sdk_cache
+from ci.common import sdk_cache
 
 
 class SDKCacheTests(unittest.TestCase):

@@ -11,7 +11,7 @@ Git 等版本控制下。
 
 - 只对编译单元目录（如 `kernel/`、`libc/`、安装后的 `platform/`、`drivers/`、
   `fs/`，以及按需加入的 `test/`）执行 `add` 或 `sync`， **不要把
-  `include/` 加入工程文件组**，也不要加入 `arch/` 和 `scripts/`。
+  `include/` 加入工程文件组**，也不要加入 `scripts/`。
 - 头文件搜索路径在 MDK 的 **Options for Target → C/C++ → Include Paths** 中手动配置为
   `mrX/include`（不是 `mrX/include/mrX`，因为源码使用 `#include <mrX/...>`）。
 - 注册段（`initcall`、`driver`、`testcase`）在 MDK 下无需配置 scatter 文件或

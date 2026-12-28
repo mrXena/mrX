@@ -6,13 +6,6 @@ on:
   pull_request:
     branches: [master, main, develop]
   workflow_dispatch:
-    inputs:
-      upstream_sdk:
-        description: Compile vendor platforms against the official SDK default branches
-        type: boolean
-        default: false
-  schedule:
-    - cron: '0 0 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
@@ -21,12 +14,8 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  SDK_FLAGS: ${{ (github.event_name == 'schedule' || inputs.upstream_sdk) && '--upstream-sdk' || '' }}
-
 jobs:
   scripts-test:
-    if: github.event_name != 'schedule'
     name: Host CLI Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -76,7 +65,6 @@ jobs:
           path: build/ci/python-coverage/coverage.xml
 
   win-sim-test:
-    if: github.event_name != 'schedule'
     name: Windows Simulation & Unit Tests (${{ matrix.name }})
     runs-on: windows-2025
     timeout-minutes: 30
@@ -181,7 +169,7 @@ jobs:
             build/ci/${{ matrix.name }}/coverage.xml
 
   win-sim-sanitize:
-    if: github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     name: Windows Simulation Sanitizers (ASan + UBSan)
     runs-on: windows-2025
     timeout-minutes: 20
@@ -230,7 +218,6 @@ jobs:
           path: build/ci/win64-sanitizers/sanitizer.log
 
   baremetal-compile:
-    if: github.event_name != 'schedule'
     name: Bare-metal Compile (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -288,110 +275,7 @@ jobs:
           done
           exit "$failed"
 
-  stm32-compile:
-    name: STM32 Platform Compile (${{ matrix.chip }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        chip: ${{ fromJSON(github.event_name == 'pull_request' && '["f407","h563"]' || '["f407","h563","f103","h743"]') }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Python
-        uses: ./.github/actions/setup-ci-python
-
-      - name: Install cross toolchain
-        timeout-minutes: 10
-        run: |
-          sudo apt-get \
-            -o Acquire::http::Timeout=30 \
-            -o Acquire::https::Timeout=30 \
-            -o Acquire::Retries=5 \
-            update
-          sudo apt-get \
-            -o Acquire::http::Timeout=30 \
-            -o Acquire::https::Timeout=30 \
-            -o Acquire::Retries=5 \
-            install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
-          dpkg-query -W gcc-arm-none-eabi libnewlib-arm-none-eabi
-
-      - name: Compile against official STM32Cube headers
-        run: python ci/platforms/stm32/compile.py "${{ matrix.chip }}" ${SDK_FLAGS:+"$SDK_FLAGS"}
-
-  ch32-compile:
-    name: CH32 Platform Compile
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Python
-        uses: ./.github/actions/setup-ci-python
-
-      - name: Install WCH RISC-V GCC
-        run: |
-          archive=riscv-none-elf-gcc-12-linux-1.92.zip
-          curl --fail --location --retry 3 \
-            "https://github.com/ch32-riscv-ug/MounRiver_Studio_Community_miror/releases/download/1.92-toolchain/$archive" \
-            --output "$RUNNER_TEMP/$archive"
-          echo "c9e087da038e0d4039de64afb2f7dc123523356a7a605d291193a17264e4a541  $RUNNER_TEMP/$archive" | sha256sum --check
-          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/${archive%.zip}/bin/riscv-none-elf-gcc" --version
-          echo "$RUNNER_TEMP/${archive%.zip}/bin" >> "$GITHUB_PATH"
-
-      - name: Compile against official WCH EVT headers
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          failed=0
-          python ci/platforms/compile.py ch32v003 ${SDK_FLAGS:+"$SDK_FLAGS"} || failed=1
-          if [ "$EVENT_NAME" != pull_request ]; then
-            python ci/platforms/compile.py ch32v203 ${SDK_FLAGS:+"$SDK_FLAGS"} || failed=1
-            python ci/platforms/compile.py ch32v307 ${SDK_FLAGS:+"$SDK_FLAGS"} || failed=1
-          fi
-          exit "$failed"
-
-  zynq7000-compile:
-    name: Zynq-7000 Platform Compile (ZedBoard CPU0)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Python
-        uses: ./.github/actions/setup-ci-python
-
-      - name: Install cross toolchain
-        timeout-minutes: 10
-        run: |
-          sudo apt-get \
-            -o Acquire::http::Timeout=30 \
-            -o Acquire::https::Timeout=30 \
-            -o Acquire::Retries=5 \
-            update
-          sudo apt-get \
-            -o Acquire::http::Timeout=30 \
-            -o Acquire::https::Timeout=30 \
-            -o Acquire::Retries=5 \
-            install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
-          dpkg-query -W gcc-arm-none-eabi libnewlib-arm-none-eabi
-
-      - name: Compile against official ZedBoard classic BSP headers
-        run: python ci/platforms/compile.py zed ${SDK_FLAGS:+"$SDK_FLAGS"}
-
   cmake-consumer:
-    if: github.event_name != 'schedule'
     name: External CMake Consumer (mrX::mrx)
     runs-on: ubuntu-24.04
     timeout-minutes: 10

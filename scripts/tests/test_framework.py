@@ -87,7 +87,7 @@ class FrameworkTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("Usage: python scripts ", result.stdout)
-                for name in ("echo", "kconfig", "mdk", "platform", "sections"):
+                for name in ("echo", "kconfig", "mdk", "package", "sections"):
                     self.assertIn(name, result.stdout)
                 if expected is None:
                     expected = result.stdout

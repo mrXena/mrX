@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ci import run, workspace
+from ci import run
+from ci.common import workspace
 from ci.consumer import run as consumer_run
-from ci.platforms import compile as vendor_compile
-from ci.platforms.stm32 import compile as stm32_compile
+from ci.integration import vendor
 
 
 class CIWorkspaceTests(unittest.TestCase):
@@ -101,7 +101,7 @@ class CIWorkspaceTests(unittest.TestCase):
     def test_output_lock_is_cross_process_and_reusable(self) -> None:
         command = [
             sys.executable, "-B", "-c",
-            "from pathlib import Path; from ci.workspace import "
+            "from pathlib import Path; from ci.common.workspace import "
             "exclusive_output; import sys\n"
             "with exclusive_output(Path(sys.argv[1])): pass",
         ]
@@ -253,21 +253,21 @@ class CIWorkspaceTests(unittest.TestCase):
             self.assertFalse((output / ".ci-output.lock").exists())
 
     def test_vendor_jobs_install_platform_inside_workspace(self) -> None:
-        for implementation, target, manifest in (
-            (stm32_compile, "h563", "arch/st/stm32/install.toml"),
-            (vendor_compile, "ch32v003", "arch/wch/ch32/install.toml"),
-            (vendor_compile, "zed", "arch/xilinx/zynq7000/install.toml"),
+        from ci.dependencies import install_command
+        for target, package in (
+            ("h563", "stm32"),
+            ("ch32v003", "ch32"),
+            ("zed", "zynq7000"),
         ):
             with self.subTest(target=target), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
-                with (patch.object(implementation, "ROOT", root),
-                      patch.object(implementation.subprocess, "run") as cmd,
-                      patch.object(implementation, "compile_platform",
+                with (patch.object(vendor, "ROOT", root),
+                      patch.object(vendor.subprocess, "run") as cmd,
+                      patch.object(vendor, "compile_platform",
                                    return_value=True) as compile_platform):
-                    self.assertEqual(implementation._run_job([target]), 0)
+                    self.assertEqual(vendor._run_job([target]), 0)
                 cmd.assert_called_once_with(
-                    [sys.executable, "scripts", "platform", "install",
-                     "-i", manifest], cwd=root, check=True, timeout=60,
+                    install_command(package), cwd=root, check=True, timeout=420,
                 )
                 compile_platform.assert_called_once()
 
