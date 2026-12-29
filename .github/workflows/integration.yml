@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: [platform-windows, component-drivers, component-crypto]
+        repo: [platform-windows, component-drivers, component-crypto, component-xvm]
         job: ${{ fromJSON(inputs.latest && '["win64","win64-sanitizers"]' || github.event_name == 'pull_request' && '["win64"]' || '["win64","win32"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

@@ -39,10 +39,15 @@ def prepare_tests(root: Path, preset: str) -> str:
         with (root / "test/drivers/fixtures/driver.hts").open("a", encoding="utf-8") as fixture:
             fixture.write("\n" + board.read_text(encoding="utf-8").removeprefix("/dts-v1/;"))
         return preset
-    config = tests / "crypto.config"
-    features = ["CRYPTO", "CRYPTO_HMAC_SHA256", "CRYPTO_ECDSA_P256"]
-    if os.environ.get("MRX_CI_CRYPTO_MINIMAL"):
-        features = ["CRYPTO", "CRYPTO_SHA256"]
+    if component == "xvm":
+        config = tests / "xvm.config"
+        features = ["XVM", "XVM_MMIO", "XVM_DEBUG", "XVM_GDB",
+                    "XVM_RISCV32", "XVM_RISCV32_C", "XVM_RISCV32_LOOP_ACCEL"]
+    else:
+        config = tests / "crypto.config"
+        features = ["CRYPTO", "CRYPTO_HMAC_SHA256", "CRYPTO_ECDSA_P256"]
+        if os.environ.get("MRX_CI_CRYPTO_MINIMAL"):
+            features = ["CRYPTO", "CRYPTO_SHA256"]
     config.write_text((root / preset).read_text(encoding="utf-8") + "\n" +
                       "".join(f"CONFIG_MR_USE_COMPONENT_{name}=y\n" for name in features),
                       encoding="utf-8")

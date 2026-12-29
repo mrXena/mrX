@@ -102,7 +102,8 @@ def main(argv=None):
                 command.append("--sanitize")
             else:
                 command.append("--werror")
-            suite = {"windows": "win_sim", "drivers": "external_drivers", "crypto": "crypto"}
+            suite = {"windows": "win_sim", "drivers": "external_drivers",
+                     "crypto": "crypto", "xvm": "xvm"}
             command += ["--suite", suite[name]]
         if args.jobs:
             command += ["-j", str(args.jobs)]

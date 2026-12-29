@@ -27,6 +27,15 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(set(run.jobs_for("platform-wch")), {"ch32v003", "ch32v203", "ch32v307"})
         self.assertEqual(run.jobs_for("platform-xilinx"), ["zed"])
         self.assertIn("sha256-only", run.jobs_for("component-crypto"))
+        self.assertEqual(run.jobs_for("component-xvm"),
+                         ["win64", "win32", "win64-sanitizers"])
+
+    def test_pinned_xvm_runs_xvm_suite(self):
+        repo = "component-xvm"
+        with patch.object(run.subprocess, "run") as start:
+            start.return_value.returncode = 0
+            self.assertEqual(run.main([repo, "--job", "win64"]), 0)
+            self.assertEqual(start.call_args.args[0][-2:], ["--suite", "xvm"])
 
     def test_latest_uses_resolved_checkout_and_propagates_failure(self):
         repo = "platform-windows"
