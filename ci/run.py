@@ -271,9 +271,10 @@ def collect_sources(target: TargetSpec) -> list[Path]:
         srcs.extend(sorted((ROOT / ".ci-tests").rglob("*.c")))
         component = os.environ.get("MRX_CI_COMPONENT_TEST")
         if component:
-            from ci.dependencies import REPOSITORIES
+            from ci.dependencies import REPOSITORIES, installed_files
             for name in REPOSITORIES[f"component-{component}"]["packages"]:
-                srcs.extend(sorted((ROOT / "components" / name).rglob("*.c")))
+                srcs.extend(sorted(path for path in installed_files(ROOT, name)
+                                   if path.suffix == ".c" and path.is_file()))
         srcs.append(ROOT / "ci" / "win" / "main.c")
 
     seen: set[Path] = set()

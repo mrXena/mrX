@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from ci.dependencies import REPOSITORIES, install_command
+from ci.dependencies import REPOSITORIES, install_command, installed_files
 from ci.integration.sources import checkout
 
 
@@ -27,7 +27,8 @@ def prepare_tests(root: Path, preset: str) -> str:
         raise SystemExit(f"[ci] ERROR: {repo} requires C tests in tests/")
     for name in REPOSITORIES[repo]["packages"]:
         subprocess.run(install_command(name), cwd=root, check=True, timeout=420)
-        if not any((root / "components" / name).rglob("*.c")):
+        if not any(path.suffix == ".c" and path.is_file()
+                   for path in installed_files(root, name)):
             raise SystemExit(f"[ci] ERROR: no C sources installed for {name}")
     for path in cases:
         shutil.copyfile(path, tests / path.name)

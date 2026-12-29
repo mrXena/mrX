@@ -1,6 +1,7 @@
 """Shared package sources for CI jobs, integration fixtures and benchmarks."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import sys
@@ -43,6 +44,17 @@ def source_environment(args: argparse.Namespace) -> dict[str, str]:
                     raise SystemExit(f"[ci] ERROR: expected {package} in {manifest}, got {actual}")
             sources[key] = str(root)
     return sources
+
+
+def installed_files(root: Path, package: str) -> list[Path]:
+    """Return the files recorded for a package installed below root."""
+    alias = package.rsplit(",", 1)[-1]
+    record = root / ".package" / f"{alias}.json"
+    try:
+        data = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [root / key for key in data.get("files", {})]
 
 
 def install_command(name: str) -> list[str]:

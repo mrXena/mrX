@@ -20,8 +20,11 @@ ref = "d41ef715b4fda35b594346a7c7d10db31b29b0f8"
 packages = { crypto = "." }
 
 [component-xvm]
-ref = "7c33218e674898d29e33283d174e49ef698eaad2"
-packages = { xvm = "." }
+ref = "d788031f21f1b20816a997f583df60801a254243"
+
+[component-xvm.packages]
+xvm = "."
+xvm-isa-riscv32 = "isa/riscv32"
 
 [component-drivers]
 ref = "c3b0e0f0ca17c5a5aa0d2e79ad3a9ccdce3d4618"
