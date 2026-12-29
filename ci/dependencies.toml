@@ -20,7 +20,7 @@ ref = "d41ef715b4fda35b594346a7c7d10db31b29b0f8"
 packages = { crypto = "." }
 
 [component-xvm]
-ref = "d788031f21f1b20816a997f583df60801a254243"
+ref = "3aa7e1129202c376a5113fd76c4eba2b40d9a0a1"
 
 [component-xvm.packages]
 xvm = "."
