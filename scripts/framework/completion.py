@@ -19,6 +19,7 @@ from .console import Console
 from .context import CommandContext, SessionState, detect_project_root
 from .parser import CommandParser, action_is_repeatable, action_takes_value
 from .parser import option_actions, positional_actions
+from .plugin import PluginLoadError
 from .registry import CommandNode, CommandRegistry
 from .tokenizer import CompletionLine
 
@@ -83,7 +84,7 @@ class RegistryCompleter:
         self.parser_factory = parser_factory
         self.session = session
         self._context = _completion_context(session)
-        self._parsers: dict[tuple[str, ...], ArgumentParser] = {}
+        self._parsers: dict[tuple[str, ...], tuple[CommandNode, ArgumentParser]] = {}
 
     def complete_line(self, split: CompletionLine) -> list[CompletionItem]:
         """Return completion items for one tokenized prefix."""
@@ -108,10 +109,15 @@ class RegistryCompleter:
 
         # Only cache parser definitions; choices supplied by commands and
         # filesystem results must reflect the current session on every Tab.
-        parser = self._parsers.get(node.path)
-        if parser is None:
-            parser = self.parser_factory.build(node)
-            self._parsers[node.path] = parser
+        cached = self._parsers.get(node.path)
+        if cached is None or cached[0] is not node:
+            try:
+                parser = self.parser_factory.build(node)
+            except PluginLoadError:
+                return []
+            self._parsers[node.path] = (node, parser)
+        else:
+            parser = cached[1]
         request = CompletionRequest(
             tokens=tuple(remaining),
             prefix=split.prefix,

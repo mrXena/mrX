@@ -696,14 +696,14 @@ mr_irq_return_t mr_irq_handle(mr_uint32_t irq) {
     /* Check whether irq is dying */
     desc = &__irq_table[irq];
     if ((!desc->irq) || mr_atomic_load(&desc->irq->dying)) {
-        ret = MR_IRQ_NONE;
+        ret = MR_IRQ_RETURN_NONE;
         goto _exit;
     }
 
     /* Get irq run-time */
     irq_obj = mr_irq_get(desc->irq);
     if (!irq_obj) {
-        ret = MR_IRQ_NONE;
+        ret = MR_IRQ_RETURN_NONE;
         goto _exit;
     }
 
@@ -711,7 +711,7 @@ mr_irq_return_t mr_irq_handle(mr_uint32_t irq) {
     irq_obj->ops->mask(irq, irq_obj->priv);
 
     /* Handle irq action */
-    for (ret = MR_IRQ_NONE, action = desc->action; action;
+    for (ret = MR_IRQ_RETURN_NONE, action = desc->action; action;
          action = action->next) {
         /* Check whether irq action is being freed */
         if (!action->owner) {
@@ -762,8 +762,8 @@ mr_irq_return_t mr_irq_handle(mr_uint32_t irq) {
         }
 
         /* Check whether irq action is handled */
-        if (irq_ret == MR_IRQ_HANDLED) {
-            ret = MR_IRQ_HANDLED;
+        if (irq_ret == MR_IRQ_RETURN_HANDLED) {
+            ret = MR_IRQ_RETURN_HANDLED;
             if (!(desc->flags & MR_IRQ_SHARED)) {
                 break;
             }
@@ -771,7 +771,7 @@ mr_irq_return_t mr_irq_handle(mr_uint32_t irq) {
         }
 
         /* Check whether irq action is deferred */
-        if (irq_ret == MR_IRQ_DEFERRED) {
+        if (irq_ret == MR_IRQ_RETURN_DEFERRED) {
 #if defined(MR_USE_IRQ_DEFER)
             /* Check whether irq action supports deferring */
             if (action->defer_entry) {
@@ -789,9 +789,9 @@ mr_irq_return_t mr_irq_handle(mr_uint32_t irq) {
 #endif /* defined(MR_USE_IRQ_DEFER) */
             {
                 /* Not support deferring */
-                irq_ret = MR_IRQ_HANDLED;
+                irq_ret = MR_IRQ_RETURN_HANDLED;
             }
-            if (ret != MR_IRQ_HANDLED) {
+            if (ret != MR_IRQ_RETURN_HANDLED) {
                 ret = irq_ret;
             }
             if (!(desc->flags & MR_IRQ_SHARED)) {
@@ -809,7 +809,7 @@ mr_irq_return_t mr_irq_handle(mr_uint32_t irq) {
     mr_spinlock_unlock_irqrestore(&__irq_lock, mask);
 
     /* Trace spurious irq */
-    if (ret == MR_IRQ_NONE) {
+    if (ret == MR_IRQ_RETURN_NONE) {
         MR_TRACE_EVENT("spurious", irq, irq_obj);
     }
 

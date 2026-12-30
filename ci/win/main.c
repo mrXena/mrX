@@ -5,7 +5,7 @@
  */
 
 #include <mrX.h>
-#include <mrX/test/mr_test.h>
+#include <mrX/tests/mr_test.h>
 #include <stdio.h>
 
 int main(int argc, char *argv[]) {

@@ -122,6 +122,16 @@ class CommandRegistry:
         self._root_lookup.update(lookup)
         return node
 
+    def unregister_leaf(self, name: str) -> None:
+        """Remove a standalone root command when its package changes."""
+        node = self._roots[name]
+        if node.children:
+            raise CommandRegistrationError(f"Cannot remove command tree: {name}")
+        del self._roots[name]
+        for key in (name, *node.command.spec.aliases):
+            del self._root_lookup[key]
+        self._instances.remove(id(node.command))
+
     def roots(self, include_hidden: bool = False) -> tuple[CommandNode, ...]:
         """Return root commands sorted by primary name."""
         nodes = self._roots.values()

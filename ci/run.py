@@ -166,7 +166,7 @@ def platform_is_installed(target: TargetSpec) -> bool:
         raise SystemExit(
             "[ci] ERROR: bare-metal CI requires an uninstalled platform; "
             "use a clean checkout or uninstall it explicitly")
-    from ci.dependencies import REPOSITORIES, source_key
+    from ci.dependencies import revision, source_key
     manifest = {}
     if state.exists():
         try:
@@ -182,7 +182,7 @@ def platform_is_installed(target: TargetSpec) -> bool:
         matches = (manifest.get("source") == local and manifest.get("path") == "."
                    and "commit" not in manifest)
     else:
-        matches = manifest.get("commit") == REPOSITORIES["platform-windows"]["ref"]
+        matches = manifest.get("commit") == revision("platform-windows")
     if (not matches
             or not installed or not isinstance(expected, dict)
             or installed.keys() != expected.keys()
@@ -256,7 +256,7 @@ def export_default_ld_script(ld_path: str, out_lds: Path,
 
 def collect_sources(target: TargetSpec) -> list[Path]:
     """Collect all C translation units for the target build."""
-    folders = ["kernel", "libc", "drivers", "fs", "test"]
+    folders = ["kernel", "libc", "drivers", "fs", "tests"]
     if not target.baremetal:
         folders.append("platform")
 
@@ -403,7 +403,7 @@ def prepare_generated_files(target: TargetSpec, preset_rel: str,
 
     run_cmd([
         sys.executable, "scripts", "htc",
-        "-i", "test/drivers/fixtures/driver.hts",
+        "-i", "tests/drivers/fixtures/driver.hts",
         "-o", str(gen_inc / "mrX" / "mr_hardgen.h"),
         "--no-cpp",
     ], env=env)
@@ -675,9 +675,11 @@ def main(argv: list[str] | None = None) -> int:
     from ci.common.install import cached_env
     from ci.common.toolchain import ToolchainError, requested_compiler
 
-    from ci.dependencies import source_environment
+    from ci.dependencies import revision_environment, source_environment
     env = cached_env(ROOT, dict(os.environ))
     env.update(source_environment(args))
+    if not args.skip_scripts and not args.only_scripts and not TARGETS[args.target].baremetal:
+        env.update(revision_environment(env, {"platform-windows"}))
     if not args.only_scripts:
         try:
             cc = requested_compiler(

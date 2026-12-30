@@ -43,7 +43,7 @@ typedef enum mr_inode_type {
 /* Directory entry type */
 typedef struct mr_dirent {
 #if !defined(MR_CFG_FS_PATH_LEN)
-#define MR_CFG_FS_PATH_LEN (260U)
+#define MR_CFG_FS_PATH_LEN              (260U)
 #endif /* !defined(MR_CFG_FS_PATH_LEN) */
     char name[MR_CFG_FS_PATH_LEN];
     mr_inode_type_t type;
@@ -129,12 +129,12 @@ mr_inode_t *mr_inode_create(mr_inode_type_t type, const mr_inode_ops_t *i_op,
 /**
  * @brief This macro function gets the inode type.
  */
-#define MR_INODE_TYPE(_inode) ((_inode)->type)
+#define MR_INODE_TYPE(_inode)           ((_inode)->type)
 
 /**
  * @brief This macro function gets the inode size.
  */
-#define MR_INODE_SIZE(_inode) ((_inode)->size)
+#define MR_INODE_SIZE(_inode)           ((_inode)->size)
 
 /**
  * @brief This function gets an inode.

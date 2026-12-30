@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,6 +51,65 @@ class PackageTests(unittest.TestCase):
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode == 0, success, output)
         return output
+
+    def test_script_ownership_and_conflicts(self):
+        (self.source / "src/tool.py").write_text("raise SystemExit(0)")
+        for name, path in (("package", "src/tool.py"), ("ls", "src/tool.py"),
+                           ("shell", "src/tool.py"), ("demo", "../tool.py"),
+                           ("demo", "other/tool.py"), ("demo", "src")):
+            with self.subTest(name=name, path=path):
+                self.package("demo", extra=f'[scripts]\n{name} = "{path}"')
+                self.cli("install", self.source, success=False)
+                self.assertFalse(self.output.exists())
+        self.package("demo", extra='[scripts]\ntool = "src/tool.py"')
+        self.cli("install", self.source)
+        self.package("second", "lib", '[scripts]\ntool = "lib/tool.py"')
+        self.assertIn("Script conflict", self.cli("install", self.source, success=False))
+        self.assertFalse((self.output / "lib").exists())
+
+    def test_standalone_scripts(self):
+        (self.source / "src/tool.py").write_text(
+            "import sys\nprint(repr(sys.argv[1:]))\nraise SystemExit(7)\n")
+        (self.source / "src/__main__.py").write_text("print('directory script')")
+        self.package("demo", extra='[scripts]\ntool = "src/tool.py"\ndemo = "src"')
+        self.cli("install", self.source)
+        scripts = self.output / "scripts"
+        shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        args = ["--help", "two words", "--", "-x"]
+        result = subprocess.run([sys.executable, scripts, "tool", *args], cwd=self.root,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertEqual(result.stdout.strip(), repr(args))
+        self.assertIn(b"directory script", subprocess.check_output([sys.executable, scripts, "demo"]))
+
+    def test_shell_plugin_lifecycle(self):
+        from framework.application import create_application
+
+        entry = self.source / "src/__init__.py"
+        entry.write_text("raise RuntimeError('broken plugin')")
+        self.package("demo", extra='[scripts]\nhello = { plugin = "src" }')
+        with patch("framework.application.detect_project_root", return_value=self.output):
+            app = create_application()
+        self.assertEqual(app.execute(["package", "install", str(self.source)], interactive=True), 0)
+        self.assertIsNotNone(app.registry.lookup_root("hello"))
+        self.assertEqual(app.execute(["hello"]), 1)
+        entry.write_text("""
+from framework.command import Command, CommandResult, CommandSpec
+from framework.plugin import Plugin
+class Hello(Command):
+    spec = CommandSpec("hello", "Say hello")
+    def configure(self, parser):
+        parser.add_argument("--value", type=int, required=True)
+    def execute(self, context, arguments):
+        return CommandResult(exit_code=arguments.value)
+def create_plugin(services):
+    return Plugin("hello", "1", "Example", (Hello(),))
+""")
+        self.assertEqual(app.execute(["package", "update", "demo"], interactive=True), 0)
+        self.assertEqual(app.execute(["hello", "--value", "9"]), 9)
+        self.assertEqual(app.execute(["package", "uninstall", "demo"], interactive=True), 0)
+        self.assertIsNone(app.registry.lookup_root("hello"))
+        self.assertFalse((self.output / "src").exists())
 
     def test_preview_no_overwrite_and_modification_guard(self):
         self.cli("install", self.source, "--dry-run")

@@ -6,7 +6,7 @@
   <a href="https://gitee.com/MacRsh/mrX/stargazers"><img src="https://gitee.com/MacRsh/mrX/badge/star.svg?theme=dark" alt="Gitee stars"></a>
   <a href="https://gitee.com/MacRsh/mrX/members"><img src="https://gitee.com/MacRsh/mrX/badge/fork.svg?theme=dark" alt="Gitee forks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License"></a>
-  <img src="https://img.shields.io/badge/Language-C-00599C?style=flat-square" alt="Language">
+  <img src="https://img.shields.io/badge/Language-C99-00599C?style=flat-square" alt="Language">
   <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
 </p>
 
@@ -48,7 +48,7 @@ bare-metal and RTOS firmware.
   +-----------------------------------+------+  +---------------+-------------+
   | Source packages                          |  | Host CLI (python scripts)   |
   | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  | External chip drivers / Crypto           |  | package / sections / mdk    |
+  | External chip drivers / Crypto / XVM     |  | package / sections / mdk    |
   +------------------------------------------+  +-----------------------------+
 ```
 
@@ -89,42 +89,47 @@ mrX/
 ├── include/        # Public headers and subsystem Kconfig files
 ├── platform/       # Active installed platform working copy (compiled into target)
 ├── scripts/        # Host-side Python CLI toolchain (Python 3.11+)
-├── test/           # Unit test framework and subsystem test suites
+├── tests/          # Unit test framework and subsystem test suites
 ├── benchmark/      # Standalone performance & image-size benchmark suite
-├── document/       # Full documentation (Chinese)
+├── documents/      # Full documentation (Chinese)
 ├── Kconfig         # Top-level Kconfig entry
-├── CMakeLists.txt  # CMake integration entry (exports mrX::mrx / mrX::test)
+├── CMakeLists.txt  # CMake integration entry (exports mrX::mrx / mrX::tests)
 └── sections.toml   # Linker section definitions (initcall / driver / testcase)
 ```
 
 ## Supported Platforms
 
-Platform ports live in separate Git repositories and are installed into `platform/` via
-`python scripts package install`:
-
-| Platform             | Package                | Description                                                                           | Docs                                             |
-|:---------------------|:-----------------------|:--------------------------------------------------------------------------------------|:-------------------------------------------------|
-| **STM32 (Generic)**  | `st,stm32`        | Based on HAL/Cube projects; auto-detects peripheral registers & cache at compile time | [STM32 Port](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)            |
-| **WCH CH32**         | `wch,ch32`        | Based on EVT SDK; covers CH32V00x / VM00X / V10x / V20x / V205 / V30x / V4x7          | [WCH CH32 Port](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)         |
-| **Xilinx Zynq-7000** | `xilinx,zynq7000` | Classic Vitis Standalone BSP for CPU0, with GIC and on-chip peripherals               | [Zynq-7000 Port](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) |
-| **Windows (Host)**   | `win`             | Host simulation and unit test execution                                               | [Windows Port](https://github.com/mrXena/platform-windows/blob/main/README.md)               |
+| Platform & Setup Guide                                                                     | Processor / Environment | Project Type                                                               | Package           |
+|:-------------------------------------------------------------------------------------------|:------------------------|:---------------------------------------------------------------------------|:------------------|
+| [ST STM32](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)                | Arm Cortex-M            | STM32Cube HAL projects across STM32 families                               | `st,stm32`        |
+| [WCH CH32](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)                | RISC-V                  | CH32V projects using the WCH EVT SDK                                       | `wch,ch32`        |
+| [Xilinx Zynq-7000](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) | Arm Cortex-A9 (CPU0)    | Bare-metal projects using the classic Vitis Standalone BSP                 | `xilinx,zynq7000` |
+| [Windows](https://github.com/mrXena/platform-windows/blob/main/README.md)                  | Windows host            | Application development, peripheral simulation, and driver testing on a PC | `win`             |
 
 ## Optional Components
 
-`drivers/` defines the common peripheral interfaces. For example, the platform
-package implements on-chip GPIO, while an external PCA9555 uses a separate
-driver from [component-drivers](https://github.com/mrXena/component-drivers).
-[component-crypto](https://github.com/mrXena/component-crypto) provides the
-`crypto` package. A project can install multiple components and at most one platform package.
-
-Packages that ship documentation install it to `platform/README.md` or
-`components/<name>/README.md`. The older tags used below predate this layout;
-see the [package index](document/README.md#平台包) for online guides.
+| Category     | Package & Setup Guide                                                                     | Function                                                                    |
+|:-------------|:------------------------------------------------------------------------------------------|:----------------------------------------------------------------------------|
+| GPIO         | [hc165](https://github.com/mrXena/component-drivers/blob/main/gpio/hc165/README.md)       | 74HC165 8-bit input expander                                                |
+| GPIO         | [hc595](https://github.com/mrXena/component-drivers/blob/main/gpio/hc595/README.md)       | 74HC595 8-bit output expander                                               |
+| GPIO         | [mcp23x17](https://github.com/mrXena/component-drivers/blob/main/gpio/mcp23x17/README.md) | MCP23017 (I2C) / MCP23S17 (SPI) 16-bit I/O expander                         |
+| GPIO         | [pca9555](https://github.com/mrXena/component-drivers/blob/main/gpio/pca9555/README.md)   | PCA9555 16-bit I2C I/O expander                                             |
+| GPIO         | [pcf8574](https://github.com/mrXena/component-drivers/blob/main/gpio/pcf8574/README.md)   | PCF8574 / PCF8574A 8-bit I2C I/O expander                                   |
+| ADC          | [ads1x15](https://github.com/mrXena/component-drivers/blob/main/adc/ads1x15/README.md)    | ADS1015 / ADS1115 4-channel I2C ADC                                         |
+| ADC          | [mcp3008](https://github.com/mrXena/component-drivers/blob/main/adc/mcp3008/README.md)    | MCP3008 8-channel 10-bit SPI ADC                                            |
+| DAC          | [mcp4725](https://github.com/mrXena/component-drivers/blob/main/dac/mcp4725/README.md)    | MCP4725 single-channel 12-bit I2C DAC                                       |
+| DAC          | [mcp4922](https://github.com/mrXena/component-drivers/blob/main/dac/mcp4922/README.md)    | MCP4922 dual-channel 12-bit SPI DAC                                         |
+| PWM          | [pca9685](https://github.com/mrXena/component-drivers/blob/main/pwm/pca9685/README.md)    | PCA9685 16-channel 12-bit I2C PWM output                                    |
+| Flash        | [spi-nor](https://github.com/mrXena/component-drivers/blob/main/flash/spi-nor/README.md)  | Generic JEDEC SPI NOR flash driver                                          |
+| Cryptography | [crypto](https://github.com/mrXena/component-crypto)                                      | SHA-256, HMAC-SHA-256, P-256 curve operations, and ECDSA P-256 verification |
+| Virtual machine | [xvm](https://github.com/mrXena/component-xvm) · [xvm-isa-riscv32](https://github.com/mrXena/component-xvm/tree/main/isa/riscv32) | VM core, VIDL compiler and optional RV32 backend |
 
 ## Quick Start
 
-> The commands below assume your working directory is the `mrX/` root and
-> **Python 3.11+** is installed on the host.
+- **Host tools**: run the commands below from the `mrX/` root with Python 3.11+.
+- **Target compiler**: the core uses C99 and GNU-style attributes.
+  See [toolchain requirements](documents/usage.md#工具链要求) for GCC, Clang, and
+  Arm Compiler (Keil MDK).
 
 ### 1. Install Host Tool Dependencies
 
@@ -140,13 +145,14 @@ Skip the platform package if your application supplies its own port.
 ```bash
 python scripts package install https://github.com/mrXena/platform-st.git --ref v1.0.0 --path stm32
 
-# Optional: install the driver if the board uses a PCA9555
-python scripts package install https://github.com/mrXena/component-drivers.git --ref v1.0.0 --path gpio/pca9555
+# Optional: install the driver for a 74HC595 output expander
+python scripts package install https://github.com/mrXena/component-drivers.git --ref v1.0.0 --path gpio/hc595
 ```
 
-If your project already has a `packages.toml`, run `python scripts package sync` instead.
-See [Package Management](document/scripts/package/package.md) and the
-[Usage Guide](document/usage.md) for setup and migration instructions.
+If your project already has a `packages.toml`, run `python scripts package sync`
+instead.
+See [Package Management](documents/scripts/package/package.md) and the
+[Usage Guide](documents/usage.md) for setup and migration instructions.
 
 ### 3. Configure Features & Generate Headers
 
@@ -163,11 +169,12 @@ python scripts htc -i board.hts
 - **CMake Integration (recommended, CMake ≥ 3.20)**: Set `MRX_PORT_TARGET`,
   `MRX_PLATFORM_DIR`, `MRX_INCLUDE_DIRS`, and `MRX_BUILD_TESTS` as needed before
   `add_subdirectory(<mrX> ...)`, then link `mrX::mrx` (or both
-  `mrX::mrx mrX::test` when building unit tests).
+  `mrX::mrx mrX::tests` when building unit tests).
 - **Manual / IDE Integration**: Add `<mrX>/include` to your compiler include
   paths and recursively collect `.c` source files from `kernel/`, `libc/`,
-  `drivers/`, `fs/`, `components/`, and `platform/` to link directly (**do not** include
-  `test/`, and **do not** archive them into a static library first,
+  `drivers/`, `fs/`, `components/`, and `platform/` to link directly (**do not**
+  include
+  `tests/`, and **do not** archive them into a static library first,
   or linker-section registrations will be stripped).
 - **GNU ld Linker Script** (not needed for Keil MDK / armlink):
 
@@ -196,37 +203,22 @@ int main(void) {
 ```
 
 For the complete integration guide, troubleshooting checklist, and Keil MDK
-synchronization, see [Usage Guide](document/usage.md).
-
-## Host CLI Quick Reference
-
-The unified entry point is `python scripts` (`scripts/__main__.py`; run without
-arguments to launch an interactive shell):
-
-| Command                                             | Description                                                   |
-|:----------------------------------------------------|:--------------------------------------------------------------|
-| `python scripts package install <source>`           | Install a local or Git source package                        |
-| `python scripts package sync`                      | Install or update packages from `packages.toml`              |
-| `python scripts package status --check`            | Check installed files for changes or missing files           |
-| `python scripts kconfig [--no-ui]`                  | Launch menuconfig or generate `mr_config.h` non-interactively |
-| `python scripts htc -i <board>.hts`                 | Compile `.hts` / `.htsi` into `mr_hardgen.h`                  |
-| `python scripts sections -i <link>.lds`             | Idempotently inject mrX registration sections into GNU ld     |
-| `python scripts mdk ...`                            | Synchronize or maintain Keil MDK project files                |
-| `python scripts list`                               | List all available subcommands                                |
+synchronization, see [Usage Guide](documents/usage.md).
 
 ## Documentation Navigation
 
 For the full index and peripheral `porting.md` guides, see
-the [Documentation Index](document/README.md) (documents are currently written
+the [Documentation Index](documents/README.md) (documents are currently written
 in Chinese):
 
-| Category             | Documents                                                                                                                                                                                                                             | Description                                                                    |
-|:---------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------|
-| **Overview & Setup** | [Usage Guide](document/usage.md) · [Documentation Index](document/README.md)                                                                                                                                                          | End-to-end integration, build troubleshooting, Keil MDK sync, full index       |
-| **Platform & Arch**  | [Platform Layer](document/platform/platform.md) · [STM32 Port](https://github.com/mrXena/platform-st/blob/main/stm32/README.md) · [WCH CH32 Port](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md) · [Zynq-7000 Port](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) · [Windows Port](https://github.com/mrXena/platform-windows/blob/main/README.md) | `package install` spec, `mr_port_*` contracts, platform runtime notes         |
-| **Kernel & C Lib**   | [Kernel Services](document/kernel/README.md) · [C Library](document/libc/README.md) · [Malloc](document/libc/malloc.md) · [String](document/libc/string.md) · [Sprintf](document/libc/sprintf.md) · [Sscanf](document/libc/sscanf.md) | Object, Clock, Timer, Work, Wait, IRQ, Slab, FIFO, and standalone C library    |
-| **Drivers & FS**     | [Driver Framework](document/drivers/driver.md) · [Driver Examples](document/drivers/examples.md) · [Virtual File System](document/fs/fs.md)                                                                                           | Unified device model, 14 standard peripherals, external ICs, VFS/RootFS/RamFS  |
-| **Tools & Tests**    | [Host Scripts](document/scripts/README.md) · [Test Framework](document/test/test.md) · [Benchmarks](benchmark/README.md) · [Doc Style Guide](document/documentation.md)                                                               | `python scripts` CLI, unit tests, performance/size benchmarks, doc conventions |
+| Category               | Documents                                                                                                                                                                                                                             | Description                                                                   |
+|:-----------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------|
+| **Overview & Setup**   | [Usage Guide](documents/usage.md) · [Documentation Index](documents/README.md)                                                                                                                                                          | End-to-end integration, build troubleshooting, Keil MDK sync, full index      |
+| **Porting**            | [Platform Layer](documents/platform/platform.md)                                                                                                                                                                                       | Package layout and `mr_port_*` interfaces                                     |
+| **Host Tools**         | [CLI Quick Reference](documents/scripts/README.md#入口与命令列表)                                                                                                                                                                      | `python scripts` commands and examples                                        |
+| **Kernel & C Lib**     | [Kernel Services](documents/kernel/README.md) · [C Library](documents/libc/README.md) · [Malloc](documents/libc/malloc.md) · [String](documents/libc/string.md) · [Sprintf](documents/libc/sprintf.md) · [Sscanf](documents/libc/sscanf.md) | Object, Clock, Timer, Work, Wait, IRQ, Slab, FIFO, and standalone C library   |
+| **Drivers & FS**       | [Driver Framework](documents/drivers/driver.md) · [Driver Examples](documents/drivers/examples.md) · [Virtual File System](documents/fs/fs.md)                                                                                           | Unified device model, 14 standard peripherals, external ICs, VFS/RootFS/RamFS |
+| **Tests & Guidelines** | [Test Framework](documents/tests/test.md) · [Benchmarks](benchmark/README.md) · [Doc Style Guide](documents/documentation.md)                                                                                                            | Unit tests, performance and size benchmarks, documentation conventions        |
 
 ## License
 

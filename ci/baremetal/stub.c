@@ -6,7 +6,7 @@
 
 #include <mrX.h>
 #include <mrX/port/mr_port_cache.h>
-#include <mrX/test/mr_test.h>
+#include <mrX/tests/mr_test.h>
 #include <stdarg.h>
 
 static volatile int _irq_nest = 0;

@@ -21,6 +21,7 @@ _COMMAND_PLUGINS = {
     "mdk": "plugins.mdk",
 }
 BUILTIN_PLUGINS = tuple(dict.fromkeys(_COMMAND_PLUGINS.values()))
+BUILTIN_COMMANDS = frozenset(_COMMAND_PLUGINS)
 
 
 def plugins_for_command(command: str | None) -> tuple[str, ...]:

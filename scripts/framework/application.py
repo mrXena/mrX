@@ -22,7 +22,7 @@ from .context import CommandContext, SessionState, current_environment
 from .context import detect_project_root, read_project_version
 from .diagnostics import Diagnostic, DiagnosticLevel
 from .parser import CommandParser
-from .plugin import ApplicationServices, load_plugin_catalog
+from .plugin import ApplicationServices, PluginLoadError, load_plugin_catalog
 from .registry import CommandRegistry
 from .runner import CommandRunner
 
@@ -125,7 +125,11 @@ class Application:
             return 2
         node, remaining = resolved
 
-        outcome = self.parser.parse(node, remaining)
+        try:
+            outcome = self.parser.parse(node, remaining)
+        except PluginLoadError as exc:
+            console.diagnostic(Diagnostic(DiagnosticLevel.ERROR, "PLUGIN_LOAD_FAILED", str(exc)))
+            return 1
         if outcome.exit_code is not None:
             for message, error in outcome.output:
                 console.write(message, error=error, end="")
@@ -146,7 +150,12 @@ class Application:
             verbose=verbose,
             interactive=interactive,
         )
-        return self.runner.run(node, context, outcome.arguments)
+        status = self.runner.run(node, context, outcome.arguments)
+        if interactive and node.path == ("package",):
+            from plugins.package.scripts import refresh_scripts
+
+            console.diagnostics(refresh_scripts(self.project_root, self.registry, console))
+        return status
 
     def _run_shell(self, verbose: bool) -> int:
         """Create the prompt session and run the interactive loop."""
@@ -216,7 +225,7 @@ def run_cli(arguments: Sequence[str]) -> int:
 
 def create_application(*, command: str | None = None) -> Application:
     """Compose the full application unless scoped to one CLI command."""
-    from plugins.catalog import plugins_for_command
+    from plugins.catalog import BUILTIN_COMMANDS, plugins_for_command
 
     project_root = detect_project_root()
     console = Console()
@@ -250,6 +259,11 @@ def create_application(*, command: str | None = None) -> Application:
                 code="COMMAND_REGISTRATION_FAILED",
                 message=f"Failed to register plugin '{plugin.name}': {exc}",
             ))
+
+    if command not in BUILTIN_COMMANDS and command != "--version" and (project_root / ".package").exists():
+        from plugins.package.scripts import refresh_scripts
+
+        diagnostics.extend(refresh_scripts(project_root, registry, console))
 
     return Application(
         name="mrX",

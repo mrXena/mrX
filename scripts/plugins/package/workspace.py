@@ -121,7 +121,7 @@ class Workspace:
                     raise ValueError(f"Conflicting ownership: {path}")
                 owners[path] = name
 
-        targets, groups, names = {}, {}, set()
+        targets, groups, names, commands = {}, {}, set(), {}
         for name, data in (self.installed | records).items():
             if not data:
                 continue
@@ -129,6 +129,10 @@ class Workspace:
             if record in names:
                 raise ValueError(f"Duplicate package: {name}")
             names.add(record)
+            for command in data.get("scripts", {}):
+                if command in commands:
+                    raise ValueError(f"Script conflict: {command} ({commands[command]}, {name})")
+                commands[command] = name
             group = data.get("exclusive")
             if group and group in groups:
                 raise ValueError(f"Exclusive group '{group}' already used by {groups[group]}")

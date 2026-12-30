@@ -63,8 +63,9 @@ out:
     return ok;
 }
 
-#define MEASURE(n) measure(bench, n, "timer.start_first." #n, \
-                           "timer.start_last." #n, "timer.stop." #n)
+#define MEASURE(n)                                                             \
+    measure(bench, n, "timer.start_first." #n, "timer.start_last." #n,         \
+            "timer.stop." #n)
 mr_bool_t bench_timer(const mr_benchmark_t *bench) {
     return MEASURE(0) && MEASURE(1) && MEASURE(16) && MEASURE(64);
 }

@@ -1,22 +1,17 @@
 # mrX 性能基准
 
-`benchmark/` 是独立应用，提供 Win64 性能测量和裸机启动镜像体积统计。
-两种模式都复用 [CI 构建工具](../ci/README.md)，需要在 Git 检出的 mrX 根目录运行。
-基准独立于正确性测试。计时前建议关闭其他构建任务，保持相同的 CPU、电源模式和工具链。
+`benchmark/` 是独立应用，提供 Win64 性能测量和裸机启动镜像体积统计。两种模式都复用 [CI 构建工具](../ci/README.md)，需要在 Git 检出的 mrX 根目录运行。基准独立于正确性测试。计时前建议关闭其他构建任务，保持相同的 CPU、电源模式和工具链。
 
 ## 运行前准备
 
-使用 Python 3.11+，先执行 `python -m pip install -r scripts/requirements.txt`。
-按测量目标准备工具链：
+使用 Python 3.11+，先执行 `python -m pip install -r scripts/requirements.txt`。按测量目标准备工具链：
 
 | 模式 | 工具链 | 平台与配置 |
 |---|---|---|
 | 默认或 `--suite` | Windows x64、MinGW-w64 GCC 和 GNU ld | 在临时工作区安装 `win`，使用 [win64.config](win64/win64.config) 和 [board.hts](win64/board.hts) |
 | `--size` | ARM、RISC-V 裸机 GCC 和配套的 `nm`；可用 `--target` 只选一种 | 使用 [裸机端口桩](../ci/baremetal/stub.c) 和 [CI 配置](../ci/baremetal/configs/)，无需厂商 SDK |
 
-Win64 默认从 [ci/dependencies.toml](../ci/dependencies.toml) 读取 `platform-windows`
-的固定提交。首次下载需要访问 GitHub，之后可复用 `~/.cache/mrx/package/` 中的对象。
-无需卸载应用当前的平台。两种模式都不会把应用已安装的可选组件计入结果。
+Win64 默认使用 [platform-windows](https://github.com/mrXena/platform-windows) 的最新 `main`。每次运行都会查询 GitHub 并打印实际提交，已下载的对象可从 `~/.cache/mrx/package/` 复用。无需卸载应用当前的平台。两种模式都不会把应用已安装的可选组件计入结果。
 
 ## 运行与比较
 
@@ -35,29 +30,15 @@ python benchmark/run.py --suite timer --compare build/benchmark/run-XXXXXXXX/res
 python benchmark/run.py --size --compare build/benchmark/run-XXXXXXXX/results.json
 ```
 
-每次在 `build/benchmark/run-*/` 新建目录，保留 `summary.txt`、`results.json`、构建日志、
-配置和二进制。Win64 另存 `win64/samples.csv`、`win64/irq.csv` 和 `win64/heap.csv`。CSV 各列依次是
-指标名、原始计数、每样本操作数、每操作有效字节数；操作数为 0 表示独立数值。
-JSON 记录 Git HEAD、工作区是否有修改、工具链、配置摘要及机器信息。有未提交修改时，
-HEAD 不能完整标识源码。把选定的 `results.json` 保存为基线，再用同一组参数加 `--compare`
-比较 P50 百分比、堆用量或镜像字节差（正值表示耗时或占用增加）。结果只报告，不设置性能门槛。
+每次在 `build/benchmark/run-*/` 新建目录，保留 `summary.txt`、`results.json`、构建日志、配置和二进制。Win64 另存 `win64/samples.csv`、`win64/irq.csv` 和 `win64/heap.csv`。CSV 各列依次是指标名、原始计数、每样本操作数、每操作有效字节数；操作数为 0 表示独立数值。JSON 记录 Git HEAD、工作区是否有修改、工具链、配置摘要及机器信息。有未提交修改时，HEAD 不能完整标识源码。把选定的 `results.json` 保存为基线，再用同一组参数加 `--compare` 比较 P50 百分比、堆用量或镜像字节差（正值表示耗时或占用增加）。结果只报告，不设置性能门槛。
 
-顶层 `revision` 和 `dirty` 描述 mrX 仓库。Win64 另在 `builds.win64.platform_windows`
-记录实际安装的 `win` 包版本、来源类型、提交和 `files_sha256`。文件摘要由安装记录中的
-目标路径和各文件 SHA-256 按路径排序后计算，能识别同一版本下的源码改动。
+顶层 `revision` 和 `dirty` 描述 mrX 仓库。Win64 另在 `builds.win64.platform_windows` 记录实际安装的 `win` 包版本、来源类型、提交和 `files_sha256`。文件摘要由安装记录中的目标路径和各文件 SHA-256 按路径排序后计算，能识别同一版本下的源码改动。
 
-若将 `MRX_CI_SOURCE_PLATFORM_WINDOWS` 设为本地平台目录的绝对路径，来源标为 `local`。
-目录根部有 `.git` 时还记录 HEAD 和工作区 `dirty` 状态；无提交时 `commit` 为 `null`。
-`--compare` 要求平台记录完全一致，差异会列出字段名。即使只修改本地仓库的文档，
-`dirty` 状态变化也会阻止比较。缺少平台记录的旧 Win64 基线需重新生成，裸机基线不受影响。
+若将 `MRX_CI_SOURCE_PLATFORM_WINDOWS` 设为本地平台目录的绝对路径，来源标为 `local`。目录根部有 `.git` 时还记录 HEAD 和工作区 `dirty` 状态；无提交时 `commit` 为 `null`。`--compare` 要求平台记录完全一致，差异会列出字段名。即使只修改本地仓库的文档，`dirty` 状态变化也会阻止比较。缺少平台记录的旧 Win64 基线需重新生成，裸机基线不受影响。
 
 ## Win64 测量口径
 
-使用 x86-64 MinGW GCC、`-O2`、mrX 内部堆和 RAMFS；不启用测试、覆盖率或 Sanitizer。
-预热 32 次后每项采样 1000 次。用 Windows QPC 校准 TSC 频率，扣除一对空读数的
-最小开销，负值截为 0，再除以每样本操作数。报告以 ns/op 表示最小值、均值、
-最近秩 P50/P95/P99 和实测最大值。批量项目的分位数和最大值针对批均值。
-TSC 是参考时间，不是 CPU 核心周期。系统抢占、频率和缓存都会影响结果；Max 不代表 WCET。
+使用 x86-64 MinGW GCC、`-O2`、mrX 内部堆和 RAMFS；不启用测试、覆盖率或 Sanitizer。预热 32 次后每项采样 1000 次。用 Windows QPC 校准 TSC 频率，扣除一对空读数的最小开销，负值截为 0，再除以每样本操作数。报告以 ns/op 表示最小值、均值、最近秩 P50/P95/P99 和实测最大值。批量项目的分位数和最大值针对批均值。TSC 是参考时间，不是 CPU 核心周期。系统抢占、频率和缓存都会影响结果；Max 不代表 WCET。
 
 | `--suite` | 测量内容 |
 |---|---|
@@ -80,17 +61,11 @@ TSC 是参考时间，不是 CPU 核心周期。系统抢占、频率和缓存�
 | `heap.used_after_init_bytes` | `mr_user_init()` 返回后、基准挂载 RAMFS 之前已分配的字节数 |
 | `heap.peak_bytes` | 从启动到指定套件结束（含初始化、预热和清理）观测到的最大已分配字节数 |
 
-探针在 Win64 端口恢复中断前读取 `mr_heap_information(MR_TRUE).used_bytes`，按分配器的块大小
-计数，包含对齐填充，不含块头。已用量是预留堆的一部分，不应再加到 RAM 总量里。这些数据只代表
-当前 Win64 配置和负载；裸机 `--size` 仅分析 ELF，无法给出 MCU 运行时用量。
+探针在 Win64 端口恢复中断前读取 `mr_heap_information(MR_TRUE).used_bytes`，按分配器的块大小计数，包含对齐填充，不含块头。已用量是预留堆的一部分，不应再加到 RAM 总量里。这些数据只代表当前 Win64 配置和负载；裸机 `--size` 仅分析 ELF，无法给出 MCU 运行时用量。
 
 ## 裸机静态占用
 
-`--size` 使用 `ci/baremetal/configs/` 的 minimal 和 test 预设，关闭 MR_USE_TEST，
-不编入基准用例。针对 Cortex-M4 与 RV32IMAC 以 `-Os --gc-sections` 链接。
-按 `ci/baremetal/baremetal.lds` 和 ELF32 PT_LOAD 计算 Flash 加载及 RAM 运行地址
-相对各区域起点的最高占用，包含对齐空隙；初始化数据既占 Flash 又占 RAM。
-`results.json` 的 `sizes` 和 `summary.txt` 按字节分别列出：
+`--size` 使用 `ci/baremetal/configs/` 的 minimal 和 test 预设，关闭 MR_USE_TEST，不编入基准用例。针对 Cortex-M4 与 RV32IMAC 以 `-Os --gc-sections` 链接。按 `ci/baremetal/baremetal.lds` 和 ELF32 PT_LOAD 计算 Flash 加载及 RAM 运行地址相对各区域起点的最高占用，包含对齐空隙；初始化数据既占 Flash 又占 RAM。`results.json` 的 `sizes` 和 `summary.txt` 按字节分别列出：
 
 | 指标 | 含义 |
 |---|---|
@@ -99,21 +74,15 @@ TSC 是参考时间，不是 CPU 核心周期。系统抢占、频率和缓存�
 | `heap_reserved_bytes` | 从实际链接 ELF 的 `__heap` 符号读取的内置堆容量，符号表保存为 `symbols.txt` |
 | `ram_bytes` | 总静态 RAM = `static_ram_bytes` + `heap_reserved_bytes` |
 
-例如 ARM Minimal 的 4152 B RAM 中，4096 B 预留给堆，其余 56 B 为静态开销。
-未分配的部分仍由堆独占，不能同时用于其他静态变量。
+例如 ARM Minimal 的 4152 B RAM 中，4096 B 预留给堆，其余 56 B 为静态开销。未分配的部分仍由堆独占，不能同时用于其他静态变量。
 
-结果代表 `mr_ci_entry` 调用 `mr_user_init` 的最小启动镜像，包含端口桩和静态堆，
-未引用的功能会被裁剪；full 表示配置开启，不等于所有 API 的体积。未测运行时栈峰值。
+结果代表 `mr_ci_entry` 调用 `mr_user_init` 的最小启动镜像，包含端口桩和静态堆，未引用的功能会被裁剪；full 表示配置开启，不等于所有 API 的体积。未测运行时栈峰值。
 
 ## 开发板接入
 
-1. 按[框架使用指南](../document/usage.md)安装目标平台或提供自定义端口，
-   按需启用 Timer、Work、内部堆及 RAMFS。
-2. 将 `benchmark/` 加入应用头文件搜索路径，编译 `benchmark.c` 及本目录下
-   `kernel/`、`libc/`、`fs/` 的 C 文件。`win64/` 仅供宿主机使用。
-3. 在 `mr_user_init()` 后调用下例。提供自由运行的 32 位计数器 `read_counter` 和采样接收器
-   `save_sample`，类型见 `benchmark.h`。若使用 CPU 周期计数器，
-   每次采样须短于其回绕周期。`gauge` 可选。采样接收器应快速缓冲数据，避免阻塞。
+1. 按[框架使用指南](../documents/usage.md)安装目标平台或提供自定义端口，按需启用 Timer、Work、内部堆及 RAMFS。
+2. 将 `benchmark/` 加入应用头文件搜索路径，编译 `benchmark.c` 及本目录下 `kernel/`、`libc/`、`fs/` 的 C 文件。`win64/` 仅供宿主机使用。
+3. 在 `mr_user_init()` 后调用下例。提供自由运行的 32 位计数器 `read_counter` 和采样接收器 `save_sample`，类型见 `benchmark.h`。若使用 CPU 周期计数器，每次采样须短于其回绕周期。`gauge` 可选。采样接收器应快速缓冲数据，避免阻塞。
 
 ```c
 #include "benchmark.h"
@@ -126,10 +95,6 @@ const mr_benchmark_t config = {
 mr_bool_t ok = mr_benchmark_run(&config, "object"); /* MR_NULL 运行全部 */
 ```
 
-在专用测试环境串行执行。Timer 使用静态的 64 项背景数组，需保证测量期间背景定时器
-不会到期。VFS 需预先挂载可写 RAMFS，独占创建 `/mrx-benchmark.tmp` 并在结束时删除。
-Windows 的 GNU ld IRQ 探针依赖该端口的嵌套深度语义，不能直接作为 MCU 关中断时间。
+在专用测试环境串行执行。Timer 使用静态的 64 项背景数组，需保证测量期间背景定时器不会到期。VFS 需预先挂载可写 RAMFS，独占创建 `/mrx-benchmark.tmp` 并在结束时删除。Windows 的 GNU ld IRQ 探针依赖该端口的嵌套深度语义，不能直接作为 MCU 关中断时间。
 
-新增套件时在 `benchmark.h` 声明函数，在 `benchmark.c` 的 `cases` 表添加名称和函数指针。通过
-`bench->now()` 两次无符号读数之差计时，`bench->emit("suite.metric", ticks, count, bytes)`
-提交结果。初始化、清理、日志均放在计时区外。
+新增套件时在 `benchmark.h` 声明函数，在 `benchmark.c` 的 `cases` 表添加名称和函数指针。通过 `bench->now()` 两次无符号读数之差计时，`bench->emit("suite.metric", ticks, count, bytes)` 提交结果。初始化、清理、日志均放在计时区外。

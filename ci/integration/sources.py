@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-from ci.dependencies import REPOSITORIES, source_key
+from ci.dependencies import revision, source_key
 
 
 _sources = ExitStack()
@@ -30,4 +30,4 @@ def snapshot(repo: str, revision: str) -> Path:
 
 def checkout(repo: str) -> Path:
     local = os.environ.get(source_key(repo))
-    return Path(local) if local else snapshot(repo, REPOSITORIES[repo]["ref"])
+    return Path(local) if local else snapshot(repo, revision(repo))

@@ -263,7 +263,7 @@ class CIRunnerTests(unittest.TestCase):
     def test_vendor_platform_kconfig(self):
         stm32_compile = vendor.implementation("stm32")
         vendor_compile = vendor.implementation("ch32")
-        # Use the pinned package Kconfig without fetching vendor SDKs or compiling C.
+        # Use the selected package Kconfig without fetching vendor SDKs or compiling C.
         real_run = subprocess.run
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

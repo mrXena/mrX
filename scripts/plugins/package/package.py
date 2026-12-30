@@ -106,6 +106,10 @@ Use package recover to finish an interrupted operation."""
     @staticmethod
     def describe(console, data):
         console.write(f"Package: {data['name']} {data['package_version']}")
+        for name, path in data.get("scripts", {}).items():
+            if isinstance(path, dict):
+                path = path["plugin"]
+            console.write(f"Script: {name} -> {path}")
         for key, value in data.get("metadata", {}).items():
             text = ", ".join(value) if isinstance(value, list) else value
             console.write(f"{key.title()}: {text}")

@@ -73,6 +73,7 @@ class Command(ABC):
     """Base contract implemented by built-in and plugin commands."""
 
     spec: CommandSpec
+    forward_arguments = False
 
     def create_parser(self, prog: str) -> ArgumentParser:
         """Build the argparse parser for this command.

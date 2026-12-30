@@ -19,7 +19,7 @@
 #   - Unit tests (requires MRX_BUILD_TESTS=ON, MR_USE_TEST enabled in
 #     mr_config.h, and any required generated test files). CMake OBJECT
 #     libraries do not transitively propagate object files, so link BOTH:
-#       target_link_libraries(test_app PRIVATE mrX::mrx mrX::test)
+#       target_link_libraries(test_app PRIVATE mrX::mrx mrX::tests)
 
 cmake_minimum_required(VERSION 3.20)
 
@@ -43,7 +43,7 @@ if(NOT DEFINED MRX_INCLUDE_DIRS)
         "Optional extra include directories (prepended before mrX/include)")
 endif()
 option(MRX_BUILD_TESTS
-    "Define the mrX::test OBJECT library target (still requires MR_USE_TEST)" OFF)
+    "Define the mrX::tests OBJECT library target (still requires MR_USE_TEST)" OFF)
 
 # ==============================================================================
 # Validation
@@ -108,7 +108,7 @@ endforeach()
 add_library(mrx OBJECT ${_mrx_sources})
 add_library(mrX::mrx ALIAS mrx)
 
-target_compile_features(mrx PUBLIC c_std_11)
+target_compile_features(mrx PUBLIC c_std_99)
 if(_mrx_include_dirs)
     target_include_directories(mrx BEFORE PUBLIC ${_mrx_include_dirs})
 endif()
@@ -119,15 +119,15 @@ if(NOT "${MRX_PORT_TARGET}" STREQUAL "")
 endif()
 
 # ==============================================================================
-# Optional Unit Test Target (mrX::test)
+# Optional Unit Test Target (mrX::tests)
 # ==============================================================================
 # Note: linking mrX::mrx here propagates usage requirements only; downstream
-# executables must link both mrX::mrx and mrX::test.
+# executables must link both mrX::mrx and mrX::tests.
 if(MRX_BUILD_TESTS)
-    file(GLOB_RECURSE _mrx_test_sources CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/test/*.c"
+    file(GLOB_RECURSE _mrx_tests_sources CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c"
     )
-    add_library(mrx_test OBJECT ${_mrx_test_sources})
-    add_library(mrX::test ALIAS mrx_test)
-    target_link_libraries(mrx_test PUBLIC mrX::mrx)
+    add_library(mrx_tests OBJECT ${_mrx_tests_sources})
+    add_library(mrX::tests ALIAS mrx_tests)
+    target_link_libraries(mrx_tests PUBLIC mrX::mrx)
 endif()

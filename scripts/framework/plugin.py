@@ -24,6 +24,10 @@ if TYPE_CHECKING:
 _PLUGIN_FACTORY = "create_plugin"
 
 
+class PluginLoadError(RuntimeError):
+    """A deferred command could not be prepared."""
+
+
 @dataclass(frozen=True, slots=True)
 class ApplicationServices:
     """Services available to plugin factories during application startup."""
@@ -87,6 +91,12 @@ def load_plugin_catalog(
 def _load_one_plugin(services: ApplicationServices, module_name: str) -> Plugin:
     """Import one catalog entry and validate its factory return value."""
     module = importlib.import_module(module_name)
+    return plugin_from_module(services, module)
+
+
+def plugin_from_module(services: ApplicationServices, module) -> Plugin:
+    """Validate the factory of an imported built-in or package plugin."""
+    module_name = module.__name__
     factory = getattr(module, _PLUGIN_FACTORY, None)
     if factory is None:
         raise TypeError(

@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from .manifest import Package, project_packages
+from .scripts import validate_scripts
 from .source import GIT_PREFIXES, package_source
 from .workspace import digest
 
@@ -45,6 +46,8 @@ class Resolver(ExitStack):
             raise ValueError("No files selected for installation")
         data = dict(origin, name=pkg.name, package_version=pkg.version, metadata=pkg.metadata,
                     exclusive=pkg.exclusive, dependencies=pkg.dependencies, files=files)
+        if pkg.scripts:
+            data["scripts"] = validate_scripts(pkg.scripts, files)
         return data, paths
 
     def add(self, source, ref=None, subdir=".", expected=None, cwd=None):

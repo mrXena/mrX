@@ -38,9 +38,9 @@ extern "C" {
 
 /* Irq return definition */
 typedef enum mr_irq_return {
-    MR_IRQ_NONE,
-    MR_IRQ_HANDLED,
-    MR_IRQ_DEFERRED,
+    MR_IRQ_RETURN_NONE,
+    MR_IRQ_RETURN_HANDLED,
+    MR_IRQ_RETURN_DEFERRED,
 } mr_irq_return_t;
 
 /* Irq operations type */
@@ -213,7 +213,7 @@ int mr_irq_priority(mr_uint32_t irq);
  * @brief This function handles an irq.
  *
  * @param irq The irq number.
- * @return The irq return on success, MR_IRQ_NONE on failure.
+ * @return The irq return on success, MR_IRQ_RETURN_NONE on failure.
  */
 mr_irq_return_t mr_irq_handle(mr_uint32_t irq);
 

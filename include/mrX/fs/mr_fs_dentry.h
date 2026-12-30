@@ -269,12 +269,12 @@ mr_bool_t mr_dentry_is_root(mr_dentry_t *dentry);
 /**
  * @brief This macro function gets a dentry name.
  */
-#define MR_DENTRY_NAME(_dentry) ((_dentry)->name.str)
+#define MR_DENTRY_NAME(_dentry)         ((_dentry)->name.str)
 
 /**
  * @brief This macro function gets a dentry name length(excluding '\0').
  */
-#define MR_DENTRY_NAME_LEN(_dentry) ((_dentry)->name.len)
+#define MR_DENTRY_NAME_LEN(_dentry)     ((_dentry)->name.len)
 
 /**
  * @brief This function gets a dentry.

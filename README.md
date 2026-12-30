@@ -6,7 +6,7 @@
   <a href="https://gitee.com/MacRsh/mrX/stargazers"><img src="https://gitee.com/MacRsh/mrX/badge/star.svg?theme=dark" alt="Gitee stars"></a>
   <a href="https://gitee.com/MacRsh/mrX/members"><img src="https://gitee.com/MacRsh/mrX/badge/fork.svg?theme=dark" alt="Gitee forks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License"></a>
-  <img src="https://img.shields.io/badge/Language-C11-00599C?style=flat-square" alt="Language">
+  <img src="https://img.shields.io/badge/Language-C99-00599C?style=flat-square" alt="Language">
   <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
 </p>
 
@@ -44,7 +44,7 @@
   +-----------------------------------+------+  +---------------+-------------+
   | Source packages                          |  | Host CLI (python scripts)   |
   | STM32 / CH32 / Zynq-7000 / Windows       |  | kconfig / htc               |
-  | External chip drivers / Crypto           |  | package / sections / mdk    |
+  | External chip drivers / Crypto / XVM     |  | package / sections / mdk    |
   +------------------------------------------+  +-----------------------------+
 ```
 
@@ -69,35 +69,46 @@ mrX/
 ├── include/        # 公共头文件与各子系统 Kconfig
 ├── platform/       # 当前已安装平台的工作副本（初始为空，通过 package install 填充，参与编译）
 ├── scripts/        # 主机端 Python CLI 工具链（Python 3.11+）
-├── test/           # 单元测试框架与各子系统测试用例
+├── tests/          # 单元测试框架与各子系统测试用例
 ├── benchmark/      # 性能基准套件与镜像体积测量（独立应用）
 ├── ci/             # CI 配置、外部消费示例（consumer/）与跨仓集成验证
-├── document/       # 完整文档体系
+├── documents/      # 完整文档体系
 ├── Kconfig         # 顶层配置入口
-├── CMakeLists.txt  # CMake 集成入口（导出 mrX::mrx / mrX::test）
+├── CMakeLists.txt  # CMake 集成入口（导出 mrX::mrx / mrX::tests）
 └── sections.toml   # 注册段定义（initcall / driver / testcase）
 ```
 
 ## 已支持平台
 
-平台适配由独立 Git 仓库发布，使用前通过 `python scripts package install` 安装到 `platform/`：
-
-| 平台                 | 包名                   | 说明                                                                   | 文档                                                 |
-|:---------------------|:-----------------------|:-----------------------------------------------------------------------|:-----------------------------------------------------|
-| **STM32（通用）**    | `st,stm32`        | 基于 HAL/Cube 工程，编译期自动探测不同系列外设寄存器与缓存差异         | [STM32 平台适配](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)            |
-| **WCH CH32**         | `wch,ch32`        | 基于 EVT SDK，覆盖 CH32V00x / VM00X / V10x / V20x / V205 / V30x / V4x7 | [WCH CH32 平台适配](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)         |
-| **Xilinx Zynq-7000** | `xilinx,zynq7000` | 面向 CPU0 的 classic Vitis Standalone BSP，支持 GIC 与片上外设         | [Zynq-7000 平台适配](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) |
-| **Windows（宿主）**  | `win`             | 用于主机端仿真开发与单元测试运行                                       | [Windows 平台适配](https://github.com/mrXena/platform-windows/blob/main/README.md)               |
+| 平台与接入文档                                                                             | 处理器 / 运行环境     | 适用工程                                   | 包名              |
+|:-------------------------------------------------------------------------------------------|:----------------------|:-------------------------------------------|:------------------|
+| [ST STM32](https://github.com/mrXena/platform-st/blob/main/stm32/README.md)                | Arm Cortex-M          | 基于 STM32Cube HAL 的多系列 STM32 工程     | `st,stm32`        |
+| [WCH CH32](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md)                | RISC-V                | 基于 WCH EVT SDK 的 CH32V 系列工程         | `wch,ch32`        |
+| [Xilinx Zynq-7000](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) | Arm Cortex-A9（CPU0） | 使用经典版 Vitis Standalone BSP 的裸机工程 | `xilinx,zynq7000` |
+| [Windows](https://github.com/mrXena/platform-windows/blob/main/README.md)                  | Windows 主机          | 在 PC 上运行应用、仿真外设和测试驱动       | `win`             |
 
 ## 可选组件
 
-`drivers/` 提供通用外设接口。以 GPIO 为例，片上 GPIO 由平台包实现，外接 PCA9555 则从 [component-drivers](https://github.com/mrXena/component-drivers) 按芯片安装。[component-crypto](https://github.com/mrXena/component-crypto) 提供加密算法包 `crypto`。同一工程可以安装多个组件包，平台包只能选一个。
-
-随包安装的文档位于 `platform/README.md` 和 `components/<包名>/README.md`。下方示例固定的早期标签未包含这些文件，可通过[包索引](document/README.md#平台包)查阅在线文档。
+| 类别   | 包名与接入文档                                                                            | 功能                                                     |
+|:-------|:------------------------------------------------------------------------------------------|:---------------------------------------------------------|
+| GPIO   | [hc165](https://github.com/mrXena/component-drivers/blob/main/gpio/hc165/README.md)       | 74HC165，8 路输入扩展                                    |
+| GPIO   | [hc595](https://github.com/mrXena/component-drivers/blob/main/gpio/hc595/README.md)       | 74HC595，8 路输出扩展                                    |
+| GPIO   | [mcp23x17](https://github.com/mrXena/component-drivers/blob/main/gpio/mcp23x17/README.md) | MCP23017（I2C）/ MCP23S17（SPI），16 路输入输出扩展      |
+| GPIO   | [pca9555](https://github.com/mrXena/component-drivers/blob/main/gpio/pca9555/README.md)   | PCA9555，16 路 I2C 输入输出扩展                          |
+| GPIO   | [pcf8574](https://github.com/mrXena/component-drivers/blob/main/gpio/pcf8574/README.md)   | PCF8574 / PCF8574A，8 路 I2C 输入输出扩展                |
+| ADC    | [ads1x15](https://github.com/mrXena/component-drivers/blob/main/adc/ads1x15/README.md)    | ADS1015 / ADS1115，4 通道 I2C 模数转换                   |
+| ADC    | [mcp3008](https://github.com/mrXena/component-drivers/blob/main/adc/mcp3008/README.md)    | MCP3008，8 通道 10 位 SPI 模数转换                       |
+| DAC    | [mcp4725](https://github.com/mrXena/component-drivers/blob/main/dac/mcp4725/README.md)    | MCP4725，单通道 12 位 I2C 数模转换                       |
+| DAC    | [mcp4922](https://github.com/mrXena/component-drivers/blob/main/dac/mcp4922/README.md)    | MCP4922，双通道 12 位 SPI 数模转换                       |
+| PWM    | [pca9685](https://github.com/mrXena/component-drivers/blob/main/pwm/pca9685/README.md)    | PCA9685，16 通道 12 位 I2C PWM 输出                      |
+| Flash  | [spi-nor](https://github.com/mrXena/component-drivers/blob/main/flash/spi-nor/README.md)  | 通用 JEDEC SPI NOR Flash 驱动                            |
+| 密码学 | [crypto](https://github.com/mrXena/component-crypto)                                      | SHA-256、HMAC-SHA-256、P-256 曲线运算与 ECDSA P-256 验签 |
+| 虚拟机 | [xvm](https://github.com/mrXena/component-xvm) · [xvm-isa-riscv32](https://github.com/mrXena/component-xvm/tree/main/isa/riscv32) | 虚拟机核心、VIDL 编译器与可选 RV32 后端 |
 
 ## 快速开始
 
-> 以下主机命令均假设当前工作目录为 `mrX/` 根目录，主机需要 **Python 3.11+**；目标代码编译需要支持 **C11** 的 **GCC / Clang / Arm Compiler（Keil MDK）**（不支持 MSVC）。
+- **主机工具**：使用 Python 3.11+，在 `mrX/` 根目录执行以下命令。
+- **目标编译器**：框架核心使用 C99 和 GNU 风格的编译器属性，支持 GCC、Clang 和 Arm Compiler（Keil MDK）。详见[工具链要求](documents/usage.md#工具链要求)。
 
 ### 1. 安装主机工具依赖
 
@@ -112,11 +123,11 @@ python -m pip install -r scripts/requirements.txt
 ```bash
 python scripts package install https://github.com/mrXena/platform-st.git --ref v1.0.0 --path stm32
 
-# 可选：板上有 PCA9555 时安装其驱动
-python scripts package install https://github.com/mrXena/component-drivers.git --ref v1.0.0 --path gpio/pca9555
+# 可选：使用 74HC595 扩展输出时安装其驱动
+python scripts package install https://github.com/mrXena/component-drivers.git --ref v1.0.0 --path gpio/hc595
 ```
 
-已有 `packages.toml` 的工程可直接执行 `python scripts package sync`。首次接入或从旧版迁移时，参见[源码包管理](document/scripts/package/package.md)和[框架使用指南](document/usage.md)。
+已有 `packages.toml` 的工程可直接执行 `python scripts package sync`。首次接入或从旧版迁移时，参见[源码包管理](documents/scripts/package/package.md) 和[框架使用指南](documents/usage.md)。
 
 ### 3. 配置功能与生成头文件
 
@@ -130,14 +141,14 @@ python scripts htc -i board.hts
 
 ### 4. 纳入应用构建与链接段
 
-- **CMake 接入（推荐，CMake ≥ 3.20）**：在 `add_subdirectory(<mrX> ...)` 之前按需设置 `MRX_PORT_TARGET`、`MRX_PLATFORM_DIR`、`MRX_INCLUDE_DIRS`、`MRX_BUILD_TESTS`，随后直接链接 `mrX::mrx`（跑单元测试时同时链接 `mrX::mrx mrX::test`）：
+- **CMake 接入（推荐，CMake ≥ 3.20）**：在 `add_subdirectory(<mrX> ...)` 之前按需设置 `MRX_PORT_TARGET`、`MRX_PLATFORM_DIR`、`MRX_INCLUDE_DIRS`、`MRX_BUILD_TESTS`，随后直接链接 `mrX::mrx`（跑单元测试时同时链接 `mrX::mrx mrX::tests`）：
 
 ```cmake
 add_subdirectory("<mrX>" "${CMAKE_CURRENT_BINARY_DIR}/mrX_build")
 target_link_libraries(app PRIVATE mrX::mrx)
 ```
 
-- **手工 / IDE 接入**：将 `<mrX>/include` 加入头文件搜索路径，并递归收集 `kernel/`、`libc/`、`drivers/`、`fs/`、`components/`、`platform/` 下的 `.c` 源文件直接参与链接（**不要**收集 `test/`，也**不要**先打成静态库，否则注册段会被链接器丢弃）。
+- **手工 / IDE 接入**：将 `<mrX>/include` 加入头文件搜索路径，并递归收集 `kernel/`、`libc/`、`drivers/`、`fs/`、`components/`、`platform/` 下的 `.c` 源文件直接参与链接（**不要**收集 `tests/`，也 **不要**先打成静态库，否则注册段会被链接器丢弃）。
 - **GNU ld 链接脚本处理**（Keil MDK / armlink 无需此步骤）：
 
 ```bash
@@ -163,34 +174,20 @@ int main(void) {
 }
 ```
 
-完整接入流程、排错顺序与 Keil MDK 同步方法见 [框架使用指南](document/usage.md)。
-
-## 主机端 CLI 速查
-
-统一入口为 `python scripts`（`scripts/__main__.py`），不带参数运行可进入交互式 Shell：
-
-| 命令                                                | 用途                                       |
-|:----------------------------------------------------|:-------------------------------------------|
-| `python scripts package install <来源>`             | 从本地目录、描述文件或 Git 仓库安装源码包 |
-| `python scripts package sync`                       | 按 `packages.toml` 安装或更新工程依赖 |
-| `python scripts package status --check`             | 检查已安装文件是否被修改或缺失 |
-| `python scripts kconfig [--no-ui]`                  | 打开 menuconfig 或非交互生成 `mr_config.h` |
-| `python scripts htc -i <board>.hts`                 | 将 `.hts` / `.htsi` 编译为 `mr_hardgen.h`  |
-| `python scripts sections -i <link>.lds`             | 为 GNU ld 链接脚本幂等注入 mrX 注册段      |
-| `python scripts mdk ...`                            | 同步或维护 Keil MDK 工程文件               |
-| `python scripts list`                               | 列出所有可用子命令                         |
+完整接入流程、排错顺序与 Keil MDK 同步方法见 [框架使用指南](documents/usage.md)。
 
 ## 文档导航
 
-完整文档索引与各外设 `porting.md` 移植文档见 [文档总入口](document/README.md)，按主题可直接从下表切入：
+完整文档索引与各外设 `porting.md` 移植文档见 [文档总入口](documents/README.md)，按主题可直接从下表切入：
 
-| 分类                 | 文档                                                                                                                                                                                                                          | 说明                                                                 |
-|:---------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------|
-| **总览与接入**       | [框架使用指南](document/usage.md) · [文档总入口](document/README.md)                                                                                                                                                          | 从零接入工程、构建排查、Keil MDK 同步与全量文档索引                  |
-| **平台与芯片**       | [平台移植层](document/platform/platform.md) · [STM32 平台适配](https://github.com/mrXena/platform-st/blob/main/stm32/README.md) · [WCH CH32 平台适配](https://github.com/mrXena/platform-wch/blob/main/ch32/README.md) · [Zynq-7000 平台适配](https://github.com/mrXena/platform-xilinx/blob/main/zynq7000/README.md) · [Windows 平台适配](https://github.com/mrXena/platform-windows/blob/main/README.md) | `package install` 规范、`mr_port_*` 端口契约与各平台运行期说明 |
-| **内核与 C 库**      | [内核服务](document/kernel/README.md) · [C 基础库](document/libc/README.md) · [Malloc](document/libc/malloc.md) · [String](document/libc/string.md) · [Sprintf](document/libc/sprintf.md) · [Sscanf](document/libc/sscanf.md) | Object / Clock / Timer / Work / Wait / IRQ / Slab / FIFO 及独立 C 库 |
-| **驱动与文件系统**   | [设备驱动框架](document/drivers/driver.md) · [驱动组合示例](document/drivers/examples.md) · [虚拟文件系统](document/fs/fs.md)                                                                                                 | 统一设备模型、14 类标准外设、外扩芯片与 VFS / RootFS / RamFS              |
-| **工具、测试与规范** | [主机脚本](document/scripts/README.md) · [测试框架](document/test/test.md) · [性能基准](benchmark/README.md) · [文档规范](document/documentation.md)                                                                          | `python scripts` 各子命令、单元测试、性能/体积基准与文档维护约定          |
+| 分类               | 文档                                                                                                                                                                                                                          | 说明                                                                 |
+|:-------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------|
+| **总览与接入**     | [框架使用指南](documents/usage.md) · [文档总入口](documents/README.md)                                                                                                                                                          | 从零接入工程、构建排查、Keil MDK 同步与全量文档索引                  |
+| **平台移植**       | [平台移植层](documents/platform/platform.md)                                                                                                                                                                                   | 平台包结构与 `mr_port_*` 接口                                        |
+| **主机工具**       | [CLI 速查](documents/scripts/README.md#入口与命令列表)                                                                                                                                                                         | `python scripts` 子命令与使用示例                                    |
+| **内核与 C 库**    | [内核服务](documents/kernel/README.md) · [C 基础库](documents/libc/README.md) · [Malloc](documents/libc/malloc.md) · [String](documents/libc/string.md) · [Sprintf](documents/libc/sprintf.md) · [Sscanf](documents/libc/sscanf.md) | Object / Clock / Timer / Work / Wait / IRQ / Slab / FIFO 及独立 C 库 |
+| **驱动与文件系统** | [设备驱动框架](documents/drivers/driver.md) · [驱动组合示例](documents/drivers/examples.md) · [虚拟文件系统](documents/fs/fs.md)                                                                                                 | 统一设备模型、14 类标准外设、外扩芯片与 VFS / RootFS / RamFS         |
+| **测试与规范**     | [测试框架](documents/tests/test.md) · [性能基准](benchmark/README.md) · [文档规范](documents/documentation.md)                                                                                                                   | 单元测试、性能与体积基准、文档维护约定                               |
 
 ## 许可证
 

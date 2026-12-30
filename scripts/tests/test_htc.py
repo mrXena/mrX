@@ -527,7 +527,7 @@ class HTCTests(unittest.TestCase):
         self.assertTrue(diagnostics.has_errors())
 
     def test_fixture_driver_hts_compiles(self) -> None:
-        fixture = Path(__file__).resolve().parents[2] / "test" / "drivers" / "fixtures" / "driver.hts"
+        fixture = Path(__file__).resolve().parents[2] / "tests" / "drivers" / "fixtures" / "driver.hts"
         if not fixture.is_file():
             self.skipTest("driver.hts fixture not found")
         with tempfile.TemporaryDirectory() as tmp:

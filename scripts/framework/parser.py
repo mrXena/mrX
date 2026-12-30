@@ -107,6 +107,8 @@ class CommandParser:
 
     def parse(self, node: CommandNode, arguments: list[str]) -> ParseOutcome:
         """Parse arguments for one resolved command node."""
+        if node.command.forward_arguments:
+            return ParseOutcome(Namespace(argv=arguments))
         parser = self.build(node)
         try:
             namespace = parser.parse_args(arguments)

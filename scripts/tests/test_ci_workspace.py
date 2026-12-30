@@ -259,7 +259,8 @@ class CIWorkspaceTests(unittest.TestCase):
             ("ch32v003", "ch32"),
             ("zed", "zynq7000"),
         ):
-            with self.subTest(target=target), tempfile.TemporaryDirectory() as d:
+            with (self.subTest(target=target), tempfile.TemporaryDirectory() as d,
+                  patch("ci.dependencies.revision", return_value="1" * 40)):
                 root = Path(d)
                 with (patch.object(vendor, "ROOT", root),
                       patch.object(vendor.subprocess, "run") as cmd,

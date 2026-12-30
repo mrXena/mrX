@@ -120,6 +120,7 @@ class Package:
     files: list[Mapping]
     dependencies: dict
     metadata: dict
+    scripts: dict
 
     @classmethod
     def load(cls, path: Path):
@@ -139,11 +140,11 @@ class Package:
                 if not isinstance(rule, dict):
                     raise ValueError("Invalid platform.add rule")
                 files.append(Mapping.parse(rule.get("src"), rule.get("dst")))
-            return cls(package_name(info.get("name")), "legacy", "platform", files, {}, {})
-        unknown = data.keys() - {"package", "install", "files", "dependencies"}
+            return cls(package_name(info.get("name")), "legacy", "platform", files, {}, {}, {})
+        unknown = data.keys() - {"package", "install", "files", "dependencies", "scripts"}
         if unknown:
             raise ValueError(f"Unknown package sections: {sorted(unknown)}")
-        for key in ("package", "install", "files", "dependencies"):
+        for key in ("package", "install", "files", "dependencies", "scripts"):
             if not isinstance(data.get(key, {}), dict):
                 raise ValueError(f"Invalid table: [{key}]")
         info = data.get("package", {})
@@ -172,4 +173,4 @@ class Package:
             else:
                 _text(spec, f"dependencies.{name}")
         return cls(package_name(info.get("name")), _text(info.get("version"), "package.version"),
-                   exclusive, files, dependencies, metadata)
+                   exclusive, files, dependencies, metadata, data.get("scripts", {}))

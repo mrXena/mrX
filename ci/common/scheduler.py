@@ -18,7 +18,7 @@ from typing import Callable
 
 from ci.common import toolchain
 from ci.common.display import Activity, preflight_heartbeat, report_activity
-from ci.dependencies import add_source_options, source_environment
+from ci.dependencies import REPOSITORIES, add_source_options, revision_environment, source_environment
 from ci.common.install import cached_env, install, install_python, python_env
 from ci.common.report import LogSummary, diagnostic_text, duration, summarize_log
 from ci.common.workspace import resolve_output_dir
@@ -347,6 +347,15 @@ def run_suite(root: Path, argv: list[str]) -> int:
     base.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="suite-", dir=base))
     runnable = [job for job in jobs if job.name in ready]
+    if not (blocked and args.fail_fast):
+        from ci.integration.vendor import BOARDS, REPOS
+
+        repos = {REPOS[BOARDS[job.name]] for job in runnable if job.name in BOARDS}
+        if any(job.windows for job in runnable):
+            repos.add("platform-windows")
+        if "scripts" in ready:
+            repos.update(REPOSITORIES)
+        sources.update(revision_environment(os.environ | sources, repos))
     print(f"-- Running {len(runnable)} jobs (parallel: {args.parallel})")
     print(f"-- Logs: {output}", flush=True)
 
