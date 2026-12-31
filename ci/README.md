@@ -59,7 +59,7 @@ ci/
 | [Integration](../.github/workflows/integration.yml) | PR、推送、手动 | F407、CH32V003、ZedBoard CPU0 和 4 个宿主任务（Windows、外扩驱动、Crypto、XVM）；PR 选 Win64，其他运行增加 Win32 |
 | [Nightly](../.github/workflows/nightly.yml) | 每日 00:00 UTC、手动 | 调用 Integration，显式检出框架 `develop`，逐仓解析 `main` 的实际 SHA，宿主任务运行 Win64 和 ASan + UBSan |
 
-PR 和推送覆盖 `master`、`main`、`develop`。GitHub 只从默认分支启动定时任务；`nightly.yml` 和它调用的 `integration.yml` 需同时存在于默认分支。任务启动后才会检出 `develop`。
+PR 和推送覆盖 `main`、`develop`。GitHub 只从默认分支启动定时任务；`nightly.yml` 和它调用的 `integration.yml` 需同时存在于默认分支。任务启动后才会检出 `develop`。
 
 Python 语句覆盖率门槛为 60%，Win64 默认和宿主 libc 两种配置的 C 行覆盖率门槛分别为 80%、83%。框架 CI 上传覆盖率报告和 Sanitizer 日志。芯片检查仅编译对象，不链接固件、不上板。
 
